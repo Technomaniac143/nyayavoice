@@ -1,0 +1,60 @@
+@import 'tailwindcss';
+
+:root {
+  --nv-navy: #14284b;
+  --nv-navy-soft: #3a4d70;
+  --nv-saffron: #f4a62a;
+  --nv-saffron-deep: #c97a06;
+  --nv-bg: #f7f5f0;
+  --nv-ink: #1a2233;
+  --nv-line: #dfdacd;
+  --nv-red: #c0392b;
+  --nv-green: #1f7a4d;
+
+  font-family: 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Bengali', 'Noto Sans Oriya',
+    'Noto Sans Kannada', 'Noto Sans Malayalam', system-ui, sans-serif;
+  color: var(--nv-ink);
+  background: var(--nv-bg);
+}
+
+body {
+  margin: 0;
+  background: var(--nv-bg);
+}
+
+/* Complainant screens: at least 24px text everywhere (SRS-C-012). */
+.kiosk {
+  font-size: 24px;
+}
+
+.nv-input {
+  border: 1px solid var(--nv-line);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 15px;
+  background: white;
+}
+.nv-input:focus {
+  outline: 2px solid var(--nv-saffron);
+  outline-offset: 1px;
+}
+
+@keyframes nv-breathe {
+  0%, 100% { transform: scale(0.92); opacity: 0.8; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+.nv-breathe { animation: nv-breathe 3.2s ease-in-out infinite; }
+
+@keyframes nv-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+.nv-pulse { animation: nv-pulse 1s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-breathe, .nv-pulse { animation: none; }
+}
+
+@media print {
+  body { background: white; }
+}

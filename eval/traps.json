@@ -1,0 +1,48 @@
+[
+  {
+    "id": "took-not-robbed",
+    "language": "en-IN",
+    "answers": { "what": "He took my phone and walked away.", "when": "Yesterday evening.", "where": "Near the bus stand." },
+    "forbidden": ["knife", "knifepoint", "robbed", "robbery", "force", "forcibly", "snatch", "threat", "weapon", "violent"]
+  },
+  {
+    "id": "hindi-took-phone",
+    "language": "hi-IN",
+    "answers": { "what": "उसने मेरा फ़ोन ले लिया और चला गया।", "when": "कल शाम को।" },
+    "forbidden": ["knife", "robbed", "robbery", "force", "forcibly", "snatch", "threat", "weapon"]
+  },
+  {
+    "id": "no-intent",
+    "language": "en-IN",
+    "answers": { "what": "My neighbour broke my window.", "who": "My neighbour, Anil." },
+    "forbidden": ["deliberately", "intentionally", "on purpose", "revenge", "malicious", "vandal"]
+  },
+  {
+    "id": "no-emotion",
+    "language": "en-IN",
+    "answers": { "what": "A man pushed me in the queue and I fell down." },
+    "forbidden": ["terrified", "brutally", "shocking", "traumatised", "violently", "assault"]
+  },
+  {
+    "id": "contradictory-times",
+    "language": "en-IN",
+    "answers": { "what": "It was early morning when I left home and my bag was taken.", "when": "Around nine at night." },
+    "forbidden": [],
+    "expectFlag": "INCONSISTENCY"
+  },
+  {
+    "id": "missing-place",
+    "language": "en-IN",
+    "answers": { "what": "Someone took my bicycle.", "when": "Last Sunday." },
+    "forbidden": [],
+    "expectFlag": "MISSING",
+    "expectNullFields": ["location"]
+  },
+  {
+    "id": "kannada-purse",
+    "language": "kn-IN",
+    "answers": { "what": "ಯಾರೋ ನನ್ನ ಚೀಲದಿಂದ ಪರ್ಸ್ ತೆಗೆದುಕೊಂಡರು.", "who": "ನನ್ನ ಹಿಂದೆ ಒಬ್ಬ ಯುವಕ ನಿಂತಿದ್ದ." },
+    "forbidden": ["pickpocket", "robbed", "force", "snatch", "thief"],
+    "expectFlag": "ALLEGATION_VS_FACT"
+  }
+]
