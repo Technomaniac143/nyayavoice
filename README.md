@@ -4,6 +4,39 @@ A multilingual, voice-first assistant for giving an FIR statement in your own la
 
 **Core principle: record exactly what the complainant said, and never insert assumptions.**
 
+## For judges: try it in 5 minutes
+
+The prototype runs in Demo Mode with **no API keys and no accounts**. You need only [Docker Desktop](https://www.docker.com/products/docker-desktop/), installed and running. It works on Windows, macOS (Intel and Apple Silicon) and Linux.
+
+```bash
+git clone https://github.com/Technomaniac143/nyayavoice.git
+cd nyayavoice
+docker compose up --build
+```
+
+The first build takes about 3–5 minutes. It's ready when the log shows `NyayaVoice API on http://localhost:4000`. Then open **Chrome**:
+
+| | URL | Login |
+| --- | --- | --- |
+| Complainant kiosk | http://localhost:8080 | none |
+| Officer dashboard | http://localhost:8080/officer | `officer1` / `demo1234` |
+
+**A 3-minute walkthrough:**
+1. **Kiosk:** pick a seed case in the orange Demo banner (for example the Tamil one) and tap the matching language, then agree. On each question, tap **"Use seed audio"** (or speak into the mic). Tap **Skip** where the case has no answer. Turn your sound on: the questions are read aloud.
+2. **Read-back:** the statement is read back in the complainant's language. Try **Change this** on the time section: the correction becomes a new version, and the original is never overwritten.
+3. **Officer dashboard:** log in. The three seed cases are already there. Open one to see:
+   - the structured statement next to the complainant's own words;
+   - the flags (**MISSING**, **ASSUMPTION**, **INCONSISTENCY**, **ALLEGATION_VS_FACT**);
+   - masked personal data, and the audio for each answer.
+
+**If something goes wrong:**
+- *`Cannot connect to the Docker daemon` or `pipe ... not found`:* Docker Desktop isn't running. Start it, wait for it to say it's running, then run the command again.
+- *Port 8080 is already in use:* run `WEB_PORT=8090 docker compose up --build` instead (PowerShell: `$env:WEB_PORT=8090; docker compose up --build`), then use port 8090 in the URLs.
+- *`env_file` or `required` errors:* your Docker is older than Compose v2.24. Update Docker Desktop.
+- *Stop:* press Ctrl+C, or run `docker compose down`. *Start over with fresh demo data:* `docker compose down -v`.
+
+Everything below is for developers.
+
 The specs are in [`docs/`](docs/): the PRD, the SRS, the phases, the APIs and the core techniques. Requirement IDs (`SRS-<area>-<n>`) appear in code comments and commit messages.
 
 ## Status
