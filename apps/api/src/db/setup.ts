@@ -77,6 +77,11 @@ export async function setupDatabase(o: SetupOptions) {
     }
     const db = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [o.dbName]);
     if (!db.rowCount) {
+      // Managed Postgres (e.g. Render) gives a CREATEROLE user, not a superuser. On PostgreSQL 16+
+      // that user can't SET ROLE to a role it created until it grants the role to itself, and
+      // CREATE DATABASE ... OWNER needs that. The app role is never granted (SRS-A-002).
+      const me = await admin.query<{ rolsuper: boolean }>('SELECT rolsuper FROM pg_roles WHERE rolname = current_user');
+      if (!me.rows[0]?.rolsuper) await admin.query(`GRANT ${ident(o.ownerUser)} TO CURRENT_USER`);
       await admin.query(`CREATE DATABASE ${ident(o.dbName)} OWNER ${ident(o.ownerUser)} ENCODING 'UTF8'`);
       log(`Created database ${o.dbName}`);
     }
