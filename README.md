@@ -60,6 +60,31 @@ npm run dev                   # API on :4000, web on :5173
   - On the read-back, try **Change this** on the Tamil time section.
 - **Officer:** http://localhost:5173/officer, logging in as `officer1` / `demo1234`.
 
+### Run it with Docker
+
+```bash
+cp .env.example .env     # then set JWT_SECRET and PII_ENCRYPTION_KEY (both required)
+docker compose up --build
+```
+
+- **Kiosk:** http://localhost:8080
+- **Officer dashboard:** http://localhost:8080/officer, logging in as `officer1` / `demo1234`.
+
+**What runs:** the stack is three containers.
+- `db`: PostgreSQL 16, in its own volume.
+- `api`: the Node API and pipeline worker. On every start it runs `db:setup` (idempotent: roles, migrations, insert-only grants, officer login), seeds the three demo cases if they are missing, then serves on port 4000.
+- `web`: nginx serving the built app and proxying `/api` and `/ws` to the API.
+
+**Evidence audio:** it is kept in the `evidence` volume, so it survives rebuilds.
+
+**Settings:**
+- `WEB_PORT` changes the host port.
+- `SEED_ON_START=false` skips the demo seeds.
+- `docker compose down -v` wipes the database and the evidence volume. Demo data only.
+- The Phase 2/3 settings in `.env` (Agora, S3, Sarvam, Gemini) pass through to the API container. The database host, ports and storage path are overridden for Docker.
+
+Needs Docker Compose v2.24 or later (for the optional `.env` file).
+
 ### Checks
 
 ```bash

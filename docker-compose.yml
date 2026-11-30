@@ -1,0 +1,67 @@
+# NyayaVoice: local stack in Docker.
+#   docker compose up --build        → http://localhost:8080 (kiosk) and /officer
+#
+# It reads .env from this folder (copy .env.example). Values below override the ones that
+# differ inside Docker (database host, ports, storage path). JWT_SECRET and
+# PII_ENCRYPTION_KEY are required: the stack refuses to start without them.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nyaya-dev-superuser}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Not published to the host by default. Uncomment to connect from your machine (5433 avoids clashing with a local Postgres).
+    # ports: ["5433:5432"]
+
+  api:
+    build:
+      context: .
+      target: api
+    env_file:
+      - path: .env
+        required: false # Phase 2/3 settings (Agora, S3, Sarvam, Gemini) come from here when set
+    environment:
+      DEMO_MODE: ${DEMO_MODE:-true}
+      SEED_ON_START: ${SEED_ON_START:-true}
+      API_PORT: "4000"
+      WEB_ORIGIN: http://localhost:${WEB_PORT:-8080}
+      # Database: setup runs as the superuser. The API then runs as the restricted app role (SRS-A-002).
+      ADMIN_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-nyaya-dev-superuser}@db:5432/postgres
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-nyayavoice}
+      DB_OWNER_USER: ${DB_OWNER_USER:-nyaya_owner}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-nyaya-dev-owner}
+      DB_APP_USER: ${DB_APP_USER:-nyaya_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-nyaya-dev-app}
+      DATABASE_URL: "" # always build the app-role URL from the values above
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?Set PII_ENCRYPTION_KEY in .env (64 hex chars, see .env.example)}
+      STORAGE_DIR: ./storage
+    volumes:
+      # Write-once evidence storage (SRS-P-002). Kept in a named volume so it survives rebuilds.
+      - evidence:/app/apps/api/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  evidence:
