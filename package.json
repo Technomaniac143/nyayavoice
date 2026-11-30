@@ -1,0 +1,23 @@
+{
+  "name": "nyayavoice",
+  "private": true,
+  "version": "0.1.0",
+  "description": "NyayaVoice: multilingual voice-first FIR statement assistant (hackathon prototype)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @nyaya/api\" \"npm run dev -w @nyaya/web\"",
+    "db:setup": "npm run db:setup -w @nyaya/api",
+    "seed": "npm run seed -w @nyaya/api",
+    "smoke": "npm run smoke -w @nyaya/api",
+    "test": "npm run test -w @nyaya/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build -w @nyaya/web"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7",
+    "typescript": "^7.0.2"
+  }
+}
