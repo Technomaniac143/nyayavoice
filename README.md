@@ -68,6 +68,8 @@ npm run typecheck
 
 `npm test` uses a separate `<DB_NAME>_test` database and recreates it on every run.
 
+To get a clean demo database (Demo Mode only), run `npm run db:setup -- --reset && npm run seed`. Running the smoke test adds statements to the dev database, so reset afterwards if you want only the three seeds. A reset leaves the stored audio files in `apps/api/storage/`, because nothing in the app deletes evidence. You can remove that folder by hand if you want.
+
 ## Seed cases (`apps/api/seed/cases/`)
 
 | Case | Language | Shows |

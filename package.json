@@ -9,8 +9,8 @@
   ],
   "scripts": {
     "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @nyaya/api\" \"npm run dev -w @nyaya/web\"",
-    "db:setup": "npm run db:setup -w @nyaya/api",
-    "seed": "npm run seed -w @nyaya/api",
+    "db:setup": "npm run db:setup -w @nyaya/api --",
+    "seed": "npm run seed -w @nyaya/api --",
     "smoke": "npm run smoke -w @nyaya/api",
     "test": "npm run test -w @nyaya/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
