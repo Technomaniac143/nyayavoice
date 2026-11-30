@@ -3,6 +3,7 @@
 // speechSynthesis (SRS-P-007). If the device has no voice for the language, it plays a soft
 // chime so the complainant knows to look, and the text stays on screen.
 import type { TtsClip } from '@nyaya/shared';
+import { toSpokenSentences } from './speechText';
 
 let current: HTMLAudioElement | null = null;
 
@@ -47,14 +48,22 @@ export function speak(text: string, lang: string): Promise<void> {
   const synth = window.speechSynthesis;
   const voice = voiceFor(lang);
   if (!synth || !voice) return chime();
+  // One utterance per sentence, with the punctuation some voices read aloud ("question mark")
+  // removed. The breaks between utterances keep the natural pauses.
+  const sentences = toSpokenSentences(text);
+  if (!sentences.length) return Promise.resolve();
   return new Promise((resolve) => {
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = voice.lang;
-    u.voice = voice;
-    u.rate = 0.9; // a little slower: calm, for elderly listeners
-    u.onend = () => resolve();
-    u.onerror = () => resolve();
-    synth.speak(u);
+    sentences.forEach((s, i) => {
+      const u = new SpeechSynthesisUtterance(s);
+      u.lang = voice.lang;
+      u.voice = voice;
+      u.rate = 0.9; // a little slower: calm, for elderly listeners
+      if (i === sentences.length - 1) {
+        u.onend = () => resolve();
+        u.onerror = () => resolve();
+      }
+      synth.speak(u); // the engine queues these in order; stopSpeaking() cancels the rest
+    });
   });
 }
 
