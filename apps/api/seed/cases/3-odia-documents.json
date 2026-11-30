@@ -1,0 +1,35 @@
+{
+  "id": "3-odia-documents",
+  "title": "Odia-speaking domestic worker: employer withheld her ID documents (time and place not given)",
+  "language": "or",
+  "expected_flags": ["MISSING"],
+  "review_note": "Odia text drafted for the demo; needs native-speaker review before any pitch use. The Aadhaar number is fictitious and exists to exercise PII masking (SRS-M-001, SRS-M-003).",
+  "names": [
+    { "canonical": "Sunita Mohanty", "variants": ["ସୁନୀତା ମହାନ୍ତି", "Sunita Mohanty"] }
+  ],
+  "segments": [
+    {
+      "question": "what",
+      "duration_ms": 16000,
+      "transcript": "ମୁଁ ଗୋଟିଏ ଘରେ ଘରକାମ କରେ। ମୋ ମାଲିକାଣୀ ମୋର ଆଧାର କାର୍ଡ ଓ ଭୋଟର କାର୍ଡ ନେଇ ରଖିଛନ୍ତି, ଫେରାଇ ଦେଉନାହାନ୍ତି। ମୋ ଆଧାର ନମ୍ବର ୪୫୬୭ ୮୯୧୨ ୩୪୫୬।",
+      "translation": "I do household work in a house. My employer has taken my Aadhaar card and voter card and kept them, and is not returning them. My Aadhaar number is 4567 8912 3456."
+    },
+    {
+      "question": "who",
+      "duration_ms": 4000,
+      "transcript": "ମୋ ମାଲିକାଣୀ, ସୁନୀତା ମହାନ୍ତି।",
+      "translation": "My employer, Sunita Mohanty."
+    },
+    {
+      "question": "harm",
+      "duration_ms": 6000,
+      "transcript": "ମୋତେ କିଛି ଆଘାତ ଲାଗିନାହିଁ। ମୋ କାଗଜପତ୍ର ତାଙ୍କ ପାଖରେ ଅଛି।",
+      "translation": "I have not been hurt. My documents are with her."
+    }
+  ],
+  "corrections": {},
+  "llm_script": {
+    "overrides": {},
+    "flags": []
+  }
+}

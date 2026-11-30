@@ -1,0 +1,62 @@
+{
+  "id": "1-hindi-wages",
+  "title": "Hindi-speaking migrant construction worker in Chennai: unpaid wages, phone taken by contractor",
+  "language": "hi",
+  "expected_flags": ["ASSUMPTION"],
+  "review_note": "Hindi text drafted for the demo; needs native-speaker review before any pitch use.",
+  "names": [
+    { "canonical": "Suresh", "variants": ["सुरेश", "Suresh"] },
+    { "canonical": "Raju", "variants": ["राजू", "Raju"] }
+  ],
+  "segments": [
+    {
+      "question": "what",
+      "duration_ms": 14000,
+      "transcript": "मैं चेन्नई में एक बिल्डिंग साइट पर काम करता हूँ। ठेकेदार सुरेश ने तीन महीने से मेरी मज़दूरी नहीं दी। जब मैंने पैसे माँगे तो उसने मेरा फ़ोन ले लिया और वापस नहीं दिया।",
+      "translation": "I work at a building site in Chennai. The contractor Suresh has not paid my wages for three months. When I asked for the money, he took my phone and did not give it back."
+    },
+    {
+      "question": "when",
+      "duration_ms": 5000,
+      "transcript": "यह पिछले शुक्रवार को हुआ, शाम को लगभग सात बजे।",
+      "translation": "This happened last Friday, at about seven in the evening."
+    },
+    {
+      "question": "where",
+      "duration_ms": 4000,
+      "transcript": "पेरुंगुडी में साइट के ऑफिस के बाहर।",
+      "translation": "Outside the site office in Perungudi."
+    },
+    {
+      "question": "who",
+      "duration_ms": 6000,
+      "transcript": "ठेकेदार सुरेश। उसके साथ उसका एक आदमी भी था, उसका नाम मुझे नहीं पता।",
+      "translation": "The contractor Suresh. One of his men was also with him; I do not know his name."
+    },
+    {
+      "question": "harm",
+      "duration_ms": 8000,
+      "transcript": "उसने मेरा फ़ोन ले लिया। मुझे चोट नहीं आई। मेरी तीन महीने की मज़दूरी, लगभग पैंतालीस हज़ार रुपये, बाकी है।",
+      "translation": "He took my phone. I was not hurt. My three months' wages, about forty-five thousand rupees, are pending."
+    },
+    {
+      "question": "witnesses",
+      "duration_ms": 4000,
+      "transcript": "मेरा साथी मज़दूर राजू वहाँ था। उसने सब देखा।",
+      "translation": "My fellow worker Raju was there. He saw everything."
+    }
+  ],
+  "corrections": {},
+  "llm_script": {
+    "_comment": "The scripted structuring output embellishes 'took my phone' into 'robbed at knifepoint'. The quote is grounded, but the wording is not, so the no-addition check must reject it and raise an ASSUMPTION flag (SRS-F-003).",
+    "overrides": {
+      "property_or_injury": {
+        "value": "The contractor robbed the complainant of his phone at knifepoint. The complainant was not hurt. About forty-five thousand rupees in wages for three months are pending.",
+        "original_language_quote": "उसने मेरा फ़ोन ले लिया।",
+        "source": "complainant_paraphrased",
+        "question": "harm"
+      }
+    },
+    "flags": []
+  }
+}

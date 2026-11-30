@@ -137,3 +137,51 @@ export interface DemoCaseSummary {
   language: LanguageCode;
   questions: QuestionId[];
 }
+
+/**
+ * Section labels spoken before each read-back section (SRS-C-008).
+ * en/hi/ta/or are drafted for the seed languages and NEED NATIVE-SPEAKER REVIEW.
+ * The other five fall back to English until Phase 6 (SRS-N-003).
+ */
+export const SECTION_LABELS: Partial<Record<LanguageCode, Record<FieldName, string>>> = {
+  en: {
+    incident_date_time: 'When it happened',
+    location: 'Where it happened',
+    description: 'What happened',
+    accused: 'Who was involved',
+    property_or_injury: 'Injury or things taken',
+    witnesses: 'Witnesses',
+    reason_for_delay: 'Reason for delay',
+  },
+  hi: {
+    incident_date_time: 'घटना कब हुई',
+    location: 'घटना कहाँ हुई',
+    description: 'क्या हुआ',
+    accused: 'कौन शामिल था',
+    property_or_injury: 'चोट या लिया गया सामान',
+    witnesses: 'गवाह',
+    reason_for_delay: 'देरी का कारण',
+  },
+  ta: {
+    incident_date_time: 'சம்பவம் எப்போது நடந்தது',
+    location: 'சம்பவம் எங்கே நடந்தது',
+    description: 'என்ன நடந்தது',
+    accused: 'யார் சம்பந்தப்பட்டவர்கள்',
+    property_or_injury: 'காயம் அல்லது எடுக்கப்பட்ட பொருள்',
+    witnesses: 'சாட்சிகள்',
+    reason_for_delay: 'தாமதத்திற்கான காரணம்',
+  },
+  or: {
+    incident_date_time: 'ଘଟଣା କେବେ ଘଟିଲା',
+    location: 'ଘଟଣା କେଉଁଠି ଘଟିଲା',
+    description: 'କ’ଣ ଘଟିଲା',
+    accused: 'କିଏ ଜଡ଼ିତ ଥିଲେ',
+    property_or_injury: 'ଆଘାତ କିମ୍ବା ନିଆଯାଇଥିବା ଜିନିଷ',
+    witnesses: 'ସାକ୍ଷୀ',
+    reason_for_delay: 'ବିଳମ୍ବର କାରଣ',
+  },
+};
+
+export function sectionLabel(lang: string, field: FieldName): string {
+  return (SECTION_LABELS[lang as LanguageCode] ?? SECTION_LABELS.en!)[field];
+}

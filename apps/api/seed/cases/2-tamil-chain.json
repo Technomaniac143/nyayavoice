@@ -1,0 +1,65 @@
+{
+  "id": "2-tamil-chain",
+  "title": "Elderly Tamil woman: gold chain snatched near a bus stop (time given two ways)",
+  "language": "ta",
+  "expected_flags": ["INCONSISTENCY"],
+  "review_note": "Tamil text drafted for the demo; needs native-speaker review before any pitch use.",
+  "names": [],
+  "segments": [
+    {
+      "question": "what",
+      "duration_ms": 15000,
+      "transcript": "நான் பேருந்து நிறுத்தத்தில் நின்றுகொண்டிருந்தேன். ஒரு பைக்கில் இரண்டு பேர் வந்தார்கள். பின்னால் இருந்தவன் என் கழுத்திலிருந்த தங்கச் சங்கிலியைப் பறித்துக்கொண்டு போனான். அப்போது மாலை ஆறு மணி இருக்கும்.",
+      "translation": "I was standing at the bus stop. Two people came on a bike. The one sitting behind snatched the gold chain from my neck and went away. It was around six in the evening then."
+    },
+    {
+      "question": "when",
+      "duration_ms": 4000,
+      "transcript": "நேற்று காலை சுமார் பத்து மணிக்கு.",
+      "translation": "Yesterday, at about ten in the morning."
+    },
+    {
+      "question": "where",
+      "duration_ms": 4000,
+      "transcript": "மயிலாப்பூர் குளம் அருகே உள்ள பேருந்து நிறுத்தம்.",
+      "translation": "The bus stop near the Mylapore tank."
+    },
+    {
+      "question": "who",
+      "duration_ms": 6000,
+      "transcript": "எனக்கு அவர்களைத் தெரியாது. பின்னால் இருந்தவன் சிவப்புச் சட்டை போட்டிருந்தான்.",
+      "translation": "I do not know them. The one sitting behind was wearing a red shirt."
+    },
+    {
+      "question": "harm",
+      "duration_ms": 7000,
+      "transcript": "என் தங்கச் சங்கிலி போய்விட்டது, சுமார் இரண்டு பவுன். கழுத்தில் கொஞ்சம் கீறல் ஆனது.",
+      "translation": "My gold chain is gone, about two sovereigns. My neck got a small scratch."
+    },
+    {
+      "question": "witnesses",
+      "duration_ms": 5000,
+      "transcript": "பக்கத்தில் பூ விற்கும் ஒரு பெண் இருந்தார். அவர் பெயர் எனக்குத் தெரியாது.",
+      "translation": "There was a woman selling flowers nearby. I do not know her name."
+    }
+  ],
+  "corrections": {
+    "incident_date_time": {
+      "duration_ms": 6000,
+      "transcript": "நேற்று மாலை சுமார் ஆறு மணிக்கு. காலை என்று தவறாகச் சொன்னேன்.",
+      "translation": "Yesterday, at about six in the evening. I said morning by mistake."
+    }
+  },
+  "llm_script": {
+    "overrides": {},
+    "flags": [
+      {
+        "type": "INCONSISTENCY",
+        "field": "incident_date_time",
+        "explanation": "Two different times are given: about ten in the morning (answer to 'when') and around six in the evening (in the account of what happened).",
+        "quote": "நேற்று காலை சுமார் பத்து மணிக்கு.",
+        "only_if_field_quote_contains": "பத்து மணிக்கு"
+      }
+    ]
+  }
+}
