@@ -21,9 +21,16 @@ The first build takes about 3–5 minutes. It's ready when the log shows `NyayaV
 | Complainant kiosk | http://localhost:8080 | none |
 | Officer dashboard | http://localhost:8080/officer | `officer1` / `demo1234` |
 
-**A 3-minute walkthrough:**
-1. **Kiosk:** pick a seed case in the orange Demo banner (for example the Tamil one) and tap the matching language, then agree. On each question, tap **"Use seed audio"** (or speak into the mic). Tap **Skip** where the case has no answer. Turn your sound on: the questions are read aloud.
-2. **Read-back:** the statement is read back in the complainant's language. Try **Change this** on the time section: the correction becomes a new version, and the original is never overwritten.
+**The 30-second run:** open the officer dashboard in a second tab first, so you can watch the statement arrive.
+1. Pick a case in the dark Demo banner (for example `2-tamil-chain`), tap the matching language, then tap Agree.
+2. Tap **Demo: answer all questions with seed audio**. The read-back appears in under a second.
+3. Tap **Demo: confirm all remaining sections and submit**. The reference number appears, and the statement shows up in the officer tab straight away.
+
+The dashed "Demo:" buttons are presenter shortcuts. Each answer is still its own recording: it is hashed, transcribed and checked exactly as in the full flow.
+
+**The full walkthrough (3 minutes):**
+1. **Kiosk:** pick a seed case and its language as above, then agree. On each question, tap **"Use seed audio"** (or speak into the mic). Tap **Skip** where the case has no answer. Turn your sound on: the questions are read aloud.
+2. **Read-back:** the statement is read back in the complainant's language. In the Tamil case, try **Change this** on the time section: the correction becomes a new version, and the original is never overwritten.
 3. **Officer dashboard:** log in. The three seed cases are already there. Open one to see:
    - the structured statement next to the complainant's own words;
    - the flags (**MISSING**, **ASSUMPTION**, **INCONSISTENCY**, **ALLEGATION_VS_FACT**);

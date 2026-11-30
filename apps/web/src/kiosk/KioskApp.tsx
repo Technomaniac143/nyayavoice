@@ -61,6 +61,11 @@ export function KioskApp() {
   const [readback, setReadback] = useState<ReadbackPayload | null>(null);
   const [capture, setCapture] = useState<CaptureTransport>(() => new MediaRecorderCapture());
   const startedAt = useRef(0);
+  // Spoken lead-ins (the language greeting, the read-back intro) play on the next screen
+  // instead of holding the screen until they finish.
+  const greetPending = useRef(false);
+  const introPending = useRef(false);
+  const [quickRun, setQuickRun] = useState(false);
 
   const { t, speakLang, fallback } = stringsFor(lang);
   const bcp47 = languageInfo(lang)?.bcp47 ?? 'en-IN';
@@ -82,12 +87,26 @@ export function KioskApp() {
     setCapture(new MediaRecorderCapture());
     setSession(null);
     setReadback(null);
+    greetPending.current = false;
+    introPending.current = false;
+    setQuickRun(false);
     setStep({ name: 'language' });
   }
 
   // ---- speak each screen's instruction when it appears (SRS-C-011)
   useEffect(() => {
-    if (step.name === 'consent') void say(t.consent);
+    let cancelled = false;
+    if (step.name === 'consent') {
+      const info = languageInfo(lang);
+      void (async () => {
+        if (greetPending.current && info) {
+          await speak(info.greeting, info.bcp47);
+          if (cancelled) return;
+          greetPending.current = false;
+        }
+        await say(t.consent);
+      })();
+    }
     if (step.name === 'declined') void say(t.declined);
     if (step.name === 'question') {
       const q = step.free ? 'free_story' : QUESTIONS[step.index].id;
@@ -96,6 +115,9 @@ export function KioskApp() {
     if (step.name === 'processing') void say(t.processing);
     if (step.name === 'correction') void say(t.correctionPrompt);
     if (step.name === 'error') void say(t.processingError);
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step.name, (step as any).index, (step as any).free]);
 
@@ -118,7 +140,7 @@ export function KioskApp() {
           setStep({ name: 'confirmation', reference: sub.reference_number });
           return;
         }
-        if (step.afterVersion === 0) await say(t.readbackIntro);
+        introPending.current = step.afterVersion === 0;
         setStep({ name: 'readback', index: Math.min(step.returnTo, r.sections.length - 1) });
       }
     };
@@ -131,7 +153,7 @@ export function KioskApp() {
         setStep({ name: 'error' });
       }
     };
-    const poll = window.setInterval(check, 4000);
+    const poll = window.setInterval(check, 1500); // fallback only: the WebSocket usually answers first
     void check();
     return () => {
       done = true;
@@ -143,14 +165,27 @@ export function KioskApp() {
 
   // ---- read each section aloud (SRS-C-008)
   const section = step.name === 'readback' ? readback?.sections[step.index] : undefined;
+  const readbackIndex = step.name === 'readback' ? step.index : -1;
   useEffect(() => {
-    if (section) void playClip(section.tts);
+    if (!section) return;
+    let cancelled = false;
+    if (readbackIndex !== 0) introPending.current = false; // moved on before the intro finished
+    void (async () => {
+      if (introPending.current) {
+        await say(t.readbackIntro);
+        if (cancelled) return;
+        introPending.current = false;
+      }
+      if (!cancelled) await playClip(section.tts);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [section?.section, readback?.version_number]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function chooseLanguage(code: string) {
+  function chooseLanguage(code: string) {
     setLang(code);
-    const info = languageInfo(code)!;
-    await speak(info.greeting, info.bcp47);
+    greetPending.current = true; // spoken on the consent screen, before the consent text
     setStep({ name: 'consent' });
   }
 
@@ -226,6 +261,43 @@ export function KioskApp() {
     const r = await fetch(`/api/demo/cases/${caseId}/audio/${key}`);
     const blob = await r.blob();
     return { blob, mimeType: 'audio/wav', durationMs: 4000 };
+  }
+
+  // Demo Mode only (SRS-D-001): send every seed answer for this case in one tap, then go
+  // straight to processing. Each answer is still its own segment, hashed and processed as usual.
+  async function answerAllWithSeed() {
+    if (!demoCase || quickRun) return;
+    stopSpeaking();
+    setQuickRun(true);
+    try {
+      for (const q of QUESTIONS) {
+        if (demoCase.questions.includes(q.id)) await uploadSegment(await seedAudioFor(q.id), q.id);
+      }
+      await finishAnswers();
+    } catch {
+      setStep({ name: 'error' });
+    } finally {
+      setQuickRun(false);
+    }
+  }
+
+  // Demo Mode only: verify the remaining sections and submit in one tap. Each section still
+  // gets its own verification record.
+  async function confirmAllAndSubmit() {
+    if (!session || !readback || step.name !== 'readback' || quickRun) return;
+    stopSpeaking();
+    setQuickRun(true);
+    try {
+      for (const s of readback.sections.slice(step.index)) {
+        await api('POST', `/api/sessions/${session.id}/sections/${s.section}/verify`, { token: session.token });
+      }
+      const sub = await api('POST', `/api/sessions/${session.id}/submit`, { token: session.token });
+      setStep({ name: 'confirmation', reference: sub.reference_number });
+    } catch {
+      setStep({ name: 'error' });
+    } finally {
+      setQuickRun(false);
+    }
   }
 
   async function confirmSection() {
@@ -337,6 +409,11 @@ export function KioskApp() {
             onSkip={step.free ? undefined : () => nextQuestion(step.index)}
             seedAudio={seedHas ? () => seedAudioFor(q) : undefined}
           />
+          {step.index === 0 && !step.free && demoCase && (
+            <DemoAction onClick={answerAllWithSeed} busy={quickRun} data-action="answer-all">
+              Demo: answer all {demoCase.questions.length} questions with seed audio
+            </DemoAction>
+          )}
           {step.index === 0 && !step.free && (
             <button
               onClick={() => setStep({ name: 'question', index: 0, free: true })}
@@ -387,6 +464,11 @@ export function KioskApp() {
             {t.change}
           </BigButton>
         </div>
+        {demoMode && (
+          <DemoAction onClick={confirmAllAndSubmit} busy={quickRun} data-action="confirm-all">
+            Demo: confirm all remaining sections and submit
+          </DemoAction>
+        )}
       </>
     );
   } else if (step.name === 'correction' && readback) {
@@ -482,6 +564,20 @@ export function KioskApp() {
       </header>
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center gap-6 px-6 pb-8 pt-6">{body}</main>
     </div>
+  );
+}
+
+/** A presenter shortcut, styled like the other Demo Mode controls so it never reads as part of the product. */
+function DemoAction({ onClick, busy, children, ...rest }: { onClick: () => void; busy: boolean; children: React.ReactNode; 'data-action'?: string }) {
+  return (
+    <button
+      {...rest}
+      onClick={onClick}
+      disabled={busy}
+      className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-dashed border-marigold px-5 py-2 text-lg font-medium text-ink hover:bg-marigold-soft disabled:opacity-50"
+    >
+      {busy ? 'Working…' : children}
+    </button>
   );
 }
 
