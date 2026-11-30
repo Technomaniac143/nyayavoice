@@ -37,7 +37,8 @@ const PRIVATE = /^(10\.|127\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|169\.254\.|::
 export const clientIpCheck: RequestHandler = (() => {
   let done = false;
   return (req, _res, next) => {
-    if (!done && req.path.startsWith('/api/')) {
+    // The host's own health checks arrive without X-Forwarded-For, so wait for a forwarded request.
+    if (!done && req.path.startsWith('/api/') && req.headers['x-forwarded-for']) {
       done = true;
       const chain = String(req.headers['x-forwarded-for'] ?? '').split(',').filter((s) => s.trim()).length;
       const ip = req.ip ?? '';
