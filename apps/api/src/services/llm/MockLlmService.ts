@@ -4,16 +4,11 @@
 //   (case 1 embellishes 'took my phone'), to show the guardrails catching it.
 // - flag: scripted flags for the seed cases, plus allegation labels for each accused entry.
 // Output still goes through zod validation and the guardrails, exactly like a real provider.
-import { FIELD_NAMES, LIST_FIELDS, QUESTIONS, type FieldName, type FirFieldValue } from '@nyaya/shared';
+import { FIELD_NAMES, LIST_FIELDS, type FirFieldValue } from '@nyaya/shared';
+import { fieldForSegment } from '../../domain/fieldMap.js';
 import { getDemoCase } from '../../demo/cases.js';
 import type { FlagRequest, LlmCall, LlmSegmentInput, LlmService, StructureRequest } from './LlmService.js';
 import { buildFlagPrompt, buildStructurePrompt } from './prompts.js';
-
-export function fieldForSegment(s: Pick<LlmSegmentInput, 'question_id' | 'kind'>, onlySection?: FieldName) {
-  if (s.kind === 'correction') return onlySection ?? null;
-  if (s.kind === 'free_story') return 'description' as FieldName;
-  return (QUESTIONS.find((q) => q.id === s.question_id)?.field ?? null) as FieldName | null;
-}
 
 function entryFrom(s: LlmSegmentInput): FirFieldValue {
   return {

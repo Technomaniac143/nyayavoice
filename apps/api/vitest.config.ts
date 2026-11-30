@@ -1,4 +1,5 @@
-import { defineConfig, loadEnv } from 'vite';
+import { loadEnv } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 // Tests use a separate database (<DB_NAME>_test) so they never touch demo data.
 export default defineConfig(() => {
