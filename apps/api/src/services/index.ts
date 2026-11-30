@@ -44,7 +44,9 @@ export function createStorage(): StorageService {
 
 export function createTransport(): TransportService {
   if (config.services.transport !== 'agora') return new UploadTransport();
-  if (config.services.storage !== 's3') {
+  // AGORA_DEV_ALLOW_LOCAL_STORAGE is a test-only escape hatch for exercising the kiosk's
+  // join-failure fallback without a bucket. Real recordings cannot land on local disk.
+  if (config.services.storage !== 's3' && process.env.AGORA_DEV_ALLOW_LOCAL_STORAGE !== 'true') {
     throw new Error('TRANSPORT=agora needs STORAGE=s3: Cloud Recording writes straight to our bucket (SRS-T-006).');
   }
   const a = config.agora;

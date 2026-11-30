@@ -23,6 +23,7 @@ export interface KioskStrings {
   tellFreely: string;
   recording: string;
   saving: string;
+  preparing: string;
   processing: string;
   readbackIntro: string;
   correct: string;
@@ -58,6 +59,7 @@ const en: KioskStrings = {
   tellFreely: 'Tell my story freely',
   recording: 'Listening…',
   saving: 'Saving…',
+  preparing: 'Getting ready… please wait a moment.',
   processing: 'Please wait, we are writing down your complaint.',
   readbackIntro: 'We will now read your complaint back to you. Tell us if each part is correct.',
   correct: 'Correct',
@@ -93,6 +95,7 @@ const hi: KioskStrings = {
   tellFreely: 'अपनी बात खुलकर बताएँ',
   recording: 'सुन रहे हैं…',
   saving: 'सहेज रहे हैं…',
+  preparing: 'तैयारी हो रही है… कृपया एक क्षण रुकें।',
   processing: 'कृपया प्रतीक्षा करें, हम आपकी शिकायत लिख रहे हैं।',
   readbackIntro: 'अब हम आपकी शिकायत आपको पढ़कर सुनाएँगे। हर हिस्से के बाद बताइए कि वह सही है या नहीं।',
   correct: 'सही है',
@@ -128,6 +131,7 @@ const ta: KioskStrings = {
   tellFreely: 'என் கதையை முழுமையாகச் சொல்கிறேன்',
   recording: 'கேட்கிறோம்…',
   saving: 'சேமிக்கிறோம்…',
+  preparing: 'தயாராகிறது… ஒரு கணம் காத்திருங்கள்.',
   processing: 'தயவுசெய்து காத்திருங்கள், உங்கள் புகாரை எழுதிக்கொண்டிருக்கிறோம்.',
   readbackIntro: 'இப்போது உங்கள் புகாரை உங்களுக்குப் படித்துக் காட்டுவோம். ஒவ்வொரு பகுதியும் சரியா என்று சொல்லுங்கள்.',
   correct: 'சரி',
@@ -163,6 +167,7 @@ const or: KioskStrings = {
   tellFreely: 'ମୋ କଥା ମୁକ୍ତ ଭାବେ କହିବି',
   recording: 'ଶୁଣୁଛୁ…',
   saving: 'ସଞ୍ଚୟ କରୁଛୁ…',
+  preparing: 'ପ୍ରସ୍ତୁତ ହେଉଛି… ଦୟାକରି ଟିକେ ଅପେକ୍ଷା କରନ୍ତୁ।',
   processing: 'ଦୟାକରି ଅପେକ୍ଷା କରନ୍ତୁ, ଆମେ ଆପଣଙ୍କ ଅଭିଯୋଗ ଲେଖୁଛୁ।',
   readbackIntro: 'ଏବେ ଆମେ ଆପଣଙ୍କ ଅଭିଯୋଗ ପଢ଼ି ଶୁଣାଇବୁ। ପ୍ରତ୍ୟେକ ଅଂଶ ଠିକ୍ କି ନାହିଁ କୁହନ୍ତୁ।',
   correct: 'ଠିକ୍ ଅଛି',

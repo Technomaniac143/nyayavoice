@@ -1,7 +1,7 @@
 // Complainant kiosk: five stages, one primary action per screen, every instruction spoken
 // (SRS-C-001 to SRS-C-014). Portrait tablet layout, text 24 px or larger (SRS-C-012). The
 // complainant never sees flags, legal sections or officer content (SRS-C-014).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   LANGUAGES,
   QUESTIONS,
@@ -14,7 +14,8 @@ import {
 } from '@nyaya/shared';
 import { api, wsUrl } from '../api';
 import { playClip, speak, stopSpeaking } from '../audio/speak';
-import type { CapturedSegment } from '../capture/CaptureTransport';
+import { AgoraCapture } from '../capture/AgoraCapture';
+import type { CaptureTransport, CapturedSegment } from '../capture/CaptureTransport';
 import { MediaRecorderCapture } from '../capture/MediaRecorderCapture';
 import { BigButton, SpeakerButton } from '../components/ui';
 import { stringsFor, type KioskStrings } from '../i18n/strings';
@@ -57,7 +58,7 @@ export function KioskApp() {
   const [step, setStep] = useState<Step>({ name: 'language' });
   const [session, setSession] = useState<Session | null>(null);
   const [readback, setReadback] = useState<ReadbackPayload | null>(null);
-  const capture = useMemo(() => new MediaRecorderCapture(), []);
+  const [capture, setCapture] = useState<CaptureTransport>(() => new MediaRecorderCapture());
   const startedAt = useRef(0);
 
   const { t, speakLang, fallback } = stringsFor(lang);
@@ -75,7 +76,9 @@ export function KioskApp() {
 
   function reset() {
     stopSpeaking();
-    capture.cancel();
+    if (capture instanceof AgoraCapture) void capture.leave('reset');
+    else capture.cancel();
+    setCapture(new MediaRecorderCapture());
     setSession(null);
     setReadback(null);
     setStep({ name: 'language' });
@@ -107,6 +110,13 @@ export function KioskApp() {
       if (r && 'sections' in r && !done) {
         done = true;
         setReadback(r);
+        if (r.sections.length === 0 && session) {
+          // Nothing could be structured (e.g. no recognisable speech). There is nothing to read back,
+          // so send it to the officer, who has the audio and the MISSING flags.
+          const sub = await api('POST', `/api/sessions/${session.id}/submit`, { token: session.token });
+          setStep({ name: 'confirmation', reference: sub.reference_number });
+          return;
+        }
         if (step.afterVersion === 0) await say(t.readbackIntro);
         setStep({ name: 'readback', index: Math.min(step.returnTo, r.sections.length - 1) });
       }
@@ -147,6 +157,28 @@ export function KioskApp() {
     stopSpeaking();
     const s = await api('POST', '/api/sessions', { json: { language_code: lang, demo_case_id: caseId } });
     await api('POST', `/api/sessions/${s.session_id}/consent`, { token: s.token, json: { consent: true } });
+    const auth = { token: s.token };
+    const report = (event: string, detail?: Record<string, unknown>) =>
+      void api('POST', `/api/sessions/${s.session_id}/transport-events`, { ...auth, json: { event, detail } }).catch(() => {});
+    if (s.transport?.mode === 'agora') {
+      // SRS-T-001: join this session's own encrypted channel. If Agora is unreachable even through
+      // the TLS 443 proxy, fall back to MediaRecorder upload. Downstream processing is identical (SRS-T-011).
+      const agora = new AgoraCapture(s.transport, {
+        startRecording: (questionId, correctionOf) =>
+          api('POST', `/api/sessions/${s.session_id}/recordings`, { ...auth, json: { question_id: questionId, correction_of: correctionOf } }),
+        renewToken: () => api('POST', `/api/sessions/${s.session_id}/agora/token`, auth),
+        report,
+      });
+      try {
+        await agora.connect();
+        setCapture(agora);
+      } catch {
+        report('fallback_to_upload', { reason: 'agora join failed (direct and proxy)' });
+        setCapture(new MediaRecorderCapture());
+      }
+    } else {
+      setCapture(new MediaRecorderCapture());
+    }
     setSession({ id: s.session_id, token: s.token, reference: s.reference_number });
     startedAt.current = Date.now();
     setStep({ name: 'question', index: 0 });
@@ -154,20 +186,32 @@ export function KioskApp() {
 
   async function uploadSegment(seg: CapturedSegment, questionId: QuestionId | 'correction', correctionOf?: string) {
     if (!session) throw new Error('no session');
+    const end = Date.now() - startedAt.current;
+    const times = { start_ms: Math.max(0, end - seg.durationMs), end_ms: end };
+    if (seg.remote) {
+      // Agora: the audio is already recorded server-side. Stopping it is all that's left (SRS-T-008).
+      await api('POST', `/api/sessions/${session.id}/recordings/${seg.remote.recordingId}/complete`, {
+        token: session.token,
+        json: times,
+      });
+      return;
+    }
+    if (!seg.blob) throw new Error('nothing to upload');
     const form = new FormData();
     const ext = seg.mimeType.includes('wav') ? 'wav' : seg.mimeType.includes('ogg') ? 'ogg' : seg.mimeType.includes('mp4') ? 'm4a' : 'webm';
     form.append('audio', seg.blob, `answer.${ext}`);
     form.append('question_id', questionId);
     if (correctionOf) form.append('correction_of', correctionOf);
-    const end = Date.now() - startedAt.current;
-    form.append('start_ms', String(Math.max(0, end - seg.durationMs)));
-    form.append('end_ms', String(end));
+    form.append('start_ms', String(times.start_ms));
+    form.append('end_ms', String(times.end_ms));
     if (seg.clientText) form.append('client_text', seg.clientText);
     await api('POST', `/api/sessions/${session.id}/segments`, { token: session.token, form });
   }
 
   async function finishAnswers() {
     if (!session) return;
+    // Leave the channel as soon as the answers are in. Read-back plays locally (SRS-T-008, SRS-T-010).
+    if (capture instanceof AgoraCapture) await capture.leave('answers_done');
     await api('POST', `/api/sessions/${session.id}/finish`, { token: session.token }).catch(() => null);
     setStep({ name: 'processing', returnTo: 0, afterVersion: 0 });
   }
@@ -279,10 +323,9 @@ export function KioskApp() {
             speakLang={speakBcp}
             bcp47={bcp47}
             recognise={recognise && !caseId}
-            upload={async (seg) => {
-              await uploadSegment(seg, q as QuestionId);
-              step.free ? void finishAnswers() : nextQuestion(step.index);
-            }}
+            questionId={q}
+            upload={(seg) => uploadSegment(seg, q as QuestionId)}
+            onDone={() => (step.free ? void finishAnswers() : nextQuestion(step.index))}
             onSkip={step.free ? undefined : () => nextQuestion(step.index)}
             seedAudio={seedHas ? () => seedAudioFor(q) : undefined}
           />
@@ -344,10 +387,10 @@ export function KioskApp() {
             speakLang={speakBcp}
             bcp47={bcp47}
             recognise={recognise && !caseId}
-            upload={async (seg) => {
-              await uploadSegment(seg, 'correction', s.section);
-              setStep({ name: 'processing', returnTo: step.index, afterVersion: readback.version_number });
-            }}
+            questionId="correction"
+            correctionOf={s.section}
+            upload={(seg) => uploadSegment(seg, 'correction', s.section)}
+            onDone={() => setStep({ name: 'processing', returnTo: step.index, afterVersion: readback.version_number })}
             seedAudio={hasScript ? () => seedAudioFor(`correction__${s.section}`) : undefined}
           />
           <BigButton tone="quiet" icon="←" className="mt-4" onClick={() => setStep({ name: 'readback', index: step.index })}>

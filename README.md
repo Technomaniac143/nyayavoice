@@ -6,18 +6,19 @@ A multilingual, voice-first assistant for giving an FIR statement in your own la
 
 The specs are in [`docs/`](docs/): the PRD, the SRS, the phases, the APIs and the core techniques. Requirement IDs (`SRS-<area>-<n>`) appear in code comments and commit messages.
 
-## Status: Phase 1 (Demo Mode, end to end)
+## Status
 
-The kiosk flow and the officer dashboard run with **no API keys and no Agora account**. Audio is captured with MediaRecorder, and speech and the LLM are mocked behind the same interfaces the real services will use.
+- **Phase 1 (done): Demo Mode end to end.** The kiosk and officer dashboard run with **no API keys and no Agora account**. Audio is captured with MediaRecorder, and speech and the LLM are mocked behind the real interfaces.
+- **Phase 2 (built; needs your Agora account and S3 bucket for the live test): Agora transport and evidence capture.** See [Phase 2](#phase-2-agora-transport-and-evidence-capture) below.
 
-| Service | Interface | Phase 1 implementation | Later |
+| Service | Interface | Implementations | Later |
 | --- | --- | --- | --- |
-| Transport (server) | `apps/api/src/services/transport/TransportService.ts` | `UploadTransport` (HTTPS upload) | Agora RTC and Cloud Recording (Phase 2) |
-| Capture (client) | `apps/web/src/capture/CaptureTransport.ts` | `MediaRecorderCapture` | Agora Web SDK (Phase 2) |
+| Transport (server) | `apps/api/src/services/transport/TransportService.ts` | `UploadTransport`, `AgoraTransport` (Cloud Recording) | |
+| Capture (client) | `apps/web/src/capture/CaptureTransport.ts` | `MediaRecorderCapture`, `AgoraCapture` (Web SDK 4.24) | |
 | Speech | `apps/api/src/services/speech/SpeechService.ts` | `MockSpeechService` (seed scripts, browser TTS) | Sarvam (Phase 3) |
-| Masking | `apps/api/src/services/masking/MaskingService.ts` | `RuleBasedMasker` (real code: Indic digits, spoken digits, phone/Aadhaar/PAN/EPIC, name list) | plus NER (P1) |
+| Masking | `apps/api/src/services/masking/MaskingService.ts` | `RuleBasedMasker` (Indic digits, spoken digits, phone/Aadhaar/PAN/EPIC, name list) | plus NER (P1) |
 | LLM | `apps/api/src/services/llm/LlmService.ts` | `MockLlmService`, plus the real prompts in `prompts.ts` | Gemini, OpenAI or Anthropic (Phase 3) |
-| Storage | `apps/api/src/services/storage/StorageService.ts` | `LocalWriteOnceStorage` | S3 Mumbai with Object Lock (Phase 2) |
+| Storage | `apps/api/src/services/storage/StorageService.ts` | `LocalWriteOnceStorage`, `S3WriteOnceStorage` | |
 | Queue | `apps/api/src/services/queue/JobQueue.ts` | `InProcessQueue` | BullMQ once Redis is available |
 
 ## The three rules, and where they are enforced
@@ -61,7 +62,7 @@ npm run dev                   # API on :4000, web on :5173
 ### Checks
 
 ```bash
-npm test          # 48 tests: append-only grants, hash gate, masking, guardrails, pipeline on all 3 cases
+npm test          # 67 tests: append-only grants, hash gate, masking, guardrails, pipeline, Agora flow (fake Cloud Recording)
 npm run smoke     # with `npm run dev` running: 63 HTTP/WebSocket checks as kiosk and officer
 npm run typecheck
 ```
@@ -86,3 +87,24 @@ The seed text in Hindi, Tamil and Odia, and the kiosk prompts, were drafted for 
 - `audio_timestamp` is per-answer (`00:00`). Finer offsets need STT timestamps (SRS open item 2).
 - Names are masked from a fixed list (the seed names). NER is P1.
 - Officer accounts are seeded; there is no user management.
+
+## Phase 2: Agora transport and evidence capture
+
+Set `DEMO_MODE=false`, `TRANSPORT=agora` and `STORAGE=s3`, and fill in the Phase 2 block of `.env` (see `.env.example`). Then run `npm run db:setup`, which applies migration `002`.
+
+**How one answer is recorded:**
+1. **Session start.** The server creates the channel `fir_session_<uuid>` and a fresh AES-256-GCM2 key and salt (stored encrypted). It mints a 30-minute token for that channel and the kiosk's uid only. The App Certificate never leaves the server (SRS-T-001/002/004).
+2. **Join.** The kiosk calls `setArea([INDIA])` and `setEncryptionConfig('aes-256-gcm2', …)`, then joins. If the join fails, it retries through Agora's cloud proxy on TLS 443 (`startProxyServer(5)`). If that also fails, it falls back to MediaRecorder upload, and the fallback is recorded in `transport_events` (SRS-T-003/005/011).
+3. **Mic tap.** The server starts a Cloud Recording for this one answer: individual v2 (`mode/raw`), audio only, subscribed to the kiosk's uid only, `decryptionMode: 8`, and `avFileType: ["hls","mp3"]`. Files go straight to S3 Mumbai (vendor 1, region 14) with server-side encryption (SRS-T-006). The kiosk shows "Listening" only once the recorder has joined, so the first words aren't lost.
+4. **Done.** The kiosk unpublishes the mic and the server stops the recording (SRS-T-008).
+5. **Ingest.** Once Agora confirms the upload (stop returns `uploaded`, or webhook event 31/32 arrives), the **MP3 is the single defined evidence file**. It is pinned by its S3 versionId. If Agora sliced it, the slices are concatenated in index order by a logged procedure. It is then hashed into the ledger before any AI step (SRS-T-007, SRS-T-012).
+6. **Housekeeping.** A sweeper stops recordings older than the token lifetime and picks up late uploads. Audio that arrives is never discarded (SRS-T-009). The kiosk leaves the channel after its answers, or after 2 minutes idle. Read-back plays locally (SRS-T-010).
+
+**Webhook:** in the Agora Console (Notifications, Cloud Recording), point to `https://<public-host>/api/agora/webhook`. Requests are verified with `Agora-Signature-V2`. For local development you need a tunnel. Without one, ingestion still works from the stop response and the sweeper.
+
+**What is verified, and how:**
+- **Server flow:** 8 end-to-end tests run over HTTP against Postgres with a **fake** Cloud Recording service at the documented paths. The ledger hash equals the bytes "Agora" uploaded and precedes transcription. They also cover webhook auth and redelivery, the orphan sweep, slice assembly, the code-435 retry, corrections and token isolation.
+- **Real Agora Web SDK in headless Chrome, with a bogus App ID:** the SDK reached Agora's gateway (directly and through the TLS 443 proxy), was rejected ("invalid vendor key"), and the kiosk fell back to upload and completed the flow.
+- **Not yet verified, because it needs your accounts:** a real recording landing in a real Mumbai bucket. The fake was built from Agora's docs (checked 2026-11-30). The object key naming, the MP3 output and the encryption with `decryptionMode: 8` must be confirmed on the first live run.
+
+**Claims to keep out of the pitch until confirmed:** Agora documents `setArea(INDIA)` but states **no India-only routing guarantee** (SRS-T-003 stays *verify*). AI Noise Suppression (`agora-extension-ai-denoiser`, P1) is not enabled yet. Its effect on speech-to-text accuracy should be measured first.

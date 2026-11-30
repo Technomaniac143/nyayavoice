@@ -1,14 +1,15 @@
 // One answer = one segment (core technique 2). Tap the mic to start, then tap Done.
-// The captured blob is kept in memory until the upload succeeds, so a network drop never
-// loses it and the complainant can retry (SRS-C-016). A denied mic gets a spoken and visual
-// message with Retry (SRS-C-015).
+// - Upload transport: the blob stays in memory until the upload succeeds.
+// - Agora transport: "Listening" shows only once the server recorder is in the channel.
+// - A network drop (SRS-C-016) or denied mic (SRS-C-015) gets a calm spoken and visual
+//   message with Retry. Audio already recorded is kept, and the complainant can repeat the answer.
 import { useEffect, useRef, useState } from 'react';
 import { speak } from '../audio/speak';
 import { MicrophoneUnavailableError, type CaptureTransport, type CapturedSegment } from '../capture/CaptureTransport';
 import { BigButton, MicButton } from '../components/ui';
 import type { KioskStrings } from '../i18n/strings';
 
-type State = 'idle' | 'recording' | 'saving' | 'mic_error' | 'net_error';
+type State = 'idle' | 'preparing' | 'recording' | 'saving' | 'mic_error' | 'net_error' | 'repeat';
 
 export function Recorder({
   capture,
@@ -16,7 +17,10 @@ export function Recorder({
   speakLang,
   bcp47,
   recognise,
+  questionId,
+  correctionOf,
   upload,
+  onDone,
   onSkip,
   seedAudio,
 }: {
@@ -25,9 +29,14 @@ export function Recorder({
   speakLang: string;
   bcp47: string;
   recognise: boolean;
+  questionId: string;
+  correctionOf?: string;
+  /** Deliver the segment: upload the blob, or complete the server recording. */
   upload: (seg: CapturedSegment) => Promise<void>;
+  /** Called once the answer is safely delivered. */
+  onDone: () => void;
   onSkip?: () => void;
-  /** Demo Mode: load this case's sample audio instead of speaking (SRS-D-001). */
+  /** Demo Mode: use this case's sample audio instead of speaking (SRS-D-001). */
   seedAudio?: () => Promise<CapturedSegment>;
 }) {
   const [state, setState] = useState<State>('idle');
@@ -35,10 +44,18 @@ export function Recorder({
   const pending = useRef<CapturedSegment | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
-  useEffect(() => () => {
-    window.clearInterval(timer.current);
-    capture.cancel();
-  }, [capture]);
+  useEffect(
+    () => () => {
+      window.clearInterval(timer.current);
+      capture.cancel();
+    },
+    [capture],
+  );
+
+  function netError() {
+    setState('net_error');
+    void speak(t.networkDrop, speakLang);
+  }
 
   async function send(seg: CapturedSegment) {
     pending.current = seg;
@@ -47,33 +64,45 @@ export function Recorder({
       await upload(seg);
       pending.current = null;
     } catch {
-      setState('net_error');
-      void speak(t.networkDrop, speakLang);
+      netError();
+      return;
     }
+    if (seg.interrupted) {
+      // What was recorded is stored, but the connection dropped mid-answer, so ask for it again.
+      setState('repeat');
+      void speak(t.networkDrop, speakLang);
+      return;
+    }
+    onDone();
   }
 
   async function onMic() {
     if (state === 'recording') {
       window.clearInterval(timer.current);
-      const seg = await capture.stop();
-      await send(seg);
+      try {
+        await send(await capture.stop());
+      } catch {
+        netError();
+      }
       return;
     }
+    setState('preparing');
     try {
-      await capture.start({ lang: bcp47, recognise });
-      setElapsed(0);
-      const t0 = Date.now();
-      timer.current = window.setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 500);
-      setState('recording');
+      await capture.start({ lang: bcp47, recognise, questionId, correctionOf });
     } catch (e) {
       if (e instanceof MicrophoneUnavailableError) {
         setState('mic_error');
         void speak(t.micDenied, speakLang);
-      } else throw e;
+      } else netError();
+      return;
     }
+    setElapsed(0);
+    const t0 = Date.now();
+    timer.current = window.setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 500);
+    setState('recording');
   }
 
-  if (state === 'mic_error' || state === 'net_error') {
+  if (state === 'mic_error' || state === 'net_error' || state === 'repeat') {
     return (
       <div className="flex w-full flex-col items-center gap-6">
         <p role="alert" className="rounded-2xl bg-saffron-100 p-6 text-center text-[26px] text-navy-900">
@@ -91,8 +120,14 @@ export function Recorder({
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
-      <MicButton recording={state === 'recording'} onClick={onMic} label={t.done} disabled={state === 'saving'} />
+      <MicButton
+        recording={state === 'recording'}
+        onClick={onMic}
+        label={t.done}
+        disabled={state === 'saving' || state === 'preparing'}
+      />
       <p className="h-10 text-[24px] text-navy-700" aria-live="polite">
+        {state === 'preparing' && t.preparing}
         {state === 'recording' && `${t.recording} ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`}
         {state === 'saving' && t.saving}
       </p>

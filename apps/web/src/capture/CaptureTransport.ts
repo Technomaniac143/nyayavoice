@@ -1,20 +1,34 @@
-// Client-side capture interface (SRS-N-008). Phase 1 uses MediaRecorder (SRS-T-011,
-// SRS-D-001). Phase 2 adds an Agora implementation: join fir_session_<uuid>, publish audio,
-// and leave the channel on Done (SRS-T-008). The kiosk screens do not change.
+// Client-side capture interface (SRS-N-008).
+// - MediaRecorderCapture records locally and uploads the blob (SRS-T-011, Demo Mode).
+// - AgoraCapture publishes the mic into the session's encrypted channel, while Cloud
+//   Recording on the server records it straight into our bucket (SRS-T-006).
+// The kiosk screens don't know which one is in use.
 export interface CapturedSegment {
-  /** Exactly the bytes recorded. Uploaded untouched, never re-encoded (SRS-P-002). */
-  blob: Blob;
+  /** Upload transport: exactly the bytes recorded, uploaded untouched (SRS-P-002). */
+  blob?: Blob;
+  /** Agora transport: the server-side recording to complete. There are no local bytes. */
+  remote?: { recordingId: string };
   mimeType: string;
   durationMs: number;
   /** Browser Web Speech text, only when the user enabled it (SRS-P-007). */
   clientText?: string;
+  /** The connection dropped while recording. The audio is kept, and the complainant is asked to repeat (SRS-C-016). */
+  interrupted?: boolean;
+}
+
+export interface CaptureStartOptions {
+  lang: string;
+  recognise: boolean;
+  questionId: string;
+  correctionOf?: string;
 }
 
 export interface CaptureTransport {
   readonly kind: 'mediarecorder' | 'agora';
-  start(opts: { lang: string; recognise: boolean }): Promise<void>;
+  start(opts: CaptureStartOptions): Promise<void>;
   stop(): Promise<CapturedSegment>;
   cancel(): void;
 }
 
 export class MicrophoneUnavailableError extends Error {}
+export class TransportUnavailableError extends Error {}

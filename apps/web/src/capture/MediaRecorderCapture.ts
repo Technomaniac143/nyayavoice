@@ -1,4 +1,4 @@
-import { MicrophoneUnavailableError, type CaptureTransport, type CapturedSegment } from './CaptureTransport';
+import { MicrophoneUnavailableError, type CaptureStartOptions, type CaptureTransport, type CapturedSegment } from './CaptureTransport';
 
 type Recognition = {
   lang: string;
@@ -19,7 +19,7 @@ export class MediaRecorderCapture implements CaptureTransport {
   private recognition: Recognition | null = null;
   private recognised: string[] = [];
 
-  async start({ lang, recognise }: { lang: string; recognise: boolean }) {
+  async start({ lang, recognise }: CaptureStartOptions) {
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (e) {
