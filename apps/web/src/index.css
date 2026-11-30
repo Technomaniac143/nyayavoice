@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+
+/* Calm, trustworthy palette: deep navy with a warm saffron accent (SRS 10.1). */
+@theme {
+  --color-navy-950: #0b1530;
+  --color-navy-900: #12204a;
+  --color-navy-800: #1b2d63;
+  --color-navy-700: #26407f;
+  --color-navy-100: #e6ebf5;
+  --color-navy-50: #f4f6fb;
+  --color-saffron-600: #d97f06;
+  --color-saffron-500: #f29a1f;
+  --color-saffron-100: #fdefd9;
+  --font-sans: 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Bengali',
+    'Noto Sans Oriya', 'Noto Sans Kannada', 'Noto Sans Malayalam', system-ui, sans-serif;
+  --font-mono: 'Noto Sans Mono', ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  @apply bg-navy-50 text-navy-950 antialiased;
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.18); opacity: 0.15; }
+}
+.breathe { animation: breathe 3.2s ease-in-out infinite; }
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgb(242 154 31 / 0.55); }
+  100% { box-shadow: 0 0 0 28px rgb(242 154 31 / 0); }
+}
+.pulse-ring { animation: pulse-ring 1.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .breathe, .pulse-ring { animation: none; }
+}
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+}
