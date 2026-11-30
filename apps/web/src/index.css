@@ -1,19 +1,44 @@
 @import 'tailwindcss';
 
-/* Calm, trustworthy palette: deep navy with a warm saffron accent (SRS 10.1). */
+/*
+  NyayaVoice: warm, clean, civic.
+  Layout: the kiosk is one calm column, one action per screen (SRS-C-013); the officer view is a quiet case file.
+  Colour: warm paper ground, indigo-ink text (neel), marigold accent, leaf green for "correct".
+  Type: Figtree for Latin (warm, highly legible). The Noto Sans families render every Indian
+  script (SRS 10.1). IBM Plex Mono is for reference numbers and audio hashes.
+  The kiosk deliberately uses one light theme: it is a fixed station device, and high contrast on paper is the requirement (SRS-C-012).
+*/
 @theme {
-  --color-navy-950: #0b1530;
-  --color-navy-900: #12204a;
-  --color-navy-800: #1b2d63;
-  --color-navy-700: #26407f;
-  --color-navy-100: #e6ebf5;
-  --color-navy-50: #f4f6fb;
-  --color-saffron-600: #d97f06;
-  --color-saffron-500: #f29a1f;
-  --color-saffron-100: #fdefd9;
-  --font-sans: 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Bengali',
+  --color-paper: #faf7f1;
+  --color-card: #ffffff;
+  --color-line: #e8e0d2;
+  --color-line-strong: #d6cbb7;
+  --color-ink: #1d2130;
+  --color-ink-soft: #565b70;
+  --color-ink-faint: #8a8d9b;
+  --color-indigo: #2f3a86;
+  --color-indigo-deep: #232c6b;
+  --color-marigold: #e48b1d;
+  --color-marigold-deep: #b9670a;
+  --color-marigold-soft: #fcefd9;
+  --color-leaf: #2c7a55;
+  --color-leaf-deep: #22603f;
+  --color-leaf-soft: #e3f1ea;
+
+  /* Older class names, re-pointed at the warm palette. */
+  --color-navy-950: #1d2130;
+  --color-navy-900: #262b3d;
+  --color-navy-800: #2f3a86;
+  --color-navy-700: #565b70;
+  --color-navy-100: #e8e0d2;
+  --color-navy-50: #faf7f1;
+  --color-saffron-600: #b9670a;
+  --color-saffron-500: #e48b1d;
+  --color-saffron-100: #fcefd9;
+
+  --font-sans: 'Figtree', 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Bengali',
     'Noto Sans Oriya', 'Noto Sans Kannada', 'Noto Sans Malayalam', system-ui, sans-serif;
-  --font-mono: 'Noto Sans Mono', ui-monospace, monospace;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
 }
 
 html,
@@ -22,21 +47,48 @@ body,
   height: 100%;
 }
 body {
-  @apply bg-navy-50 text-navy-950 antialiased;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'kern';
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+:focus-visible {
+  outline: 3px solid var(--color-marigold);
+  outline-offset: 2px;
 }
 
 @keyframes breathe {
-  0%, 100% { transform: scale(1); opacity: 0.55; }
-  50% { transform: scale(1.18); opacity: 0.15; }
+  0%, 100% { transform: scale(1); opacity: 0.5; }
+  50% { transform: scale(1.14); opacity: 0.16; }
 }
-.breathe { animation: breathe 3.2s ease-in-out infinite; }
+.breathe { animation: breathe 3.4s ease-in-out infinite; }
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgb(242 154 31 / 0.55); }
-  100% { box-shadow: 0 0 0 28px rgb(242 154 31 / 0); }
+  0% { box-shadow: 0 0 0 0 rgb(228 139 29 / 0.45); }
+  100% { box-shadow: 0 0 0 30px rgb(228 139 29 / 0); }
 }
-.pulse-ring { animation: pulse-ring 1.4s ease-out infinite; }
+.pulse-ring { animation: pulse-ring 1.5s ease-out infinite; }
+@keyframes rise {
+  from { transform: translateY(6px); opacity: 0.4; }
+  to { transform: none; opacity: 1; }
+}
+.rise { animation: rise 0.35s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-  .breathe, .pulse-ring { animation: none; }
+  .breathe, .pulse-ring, .rise { animation: none; }
 }
 @media print {
   .no-print { display: none !important; }

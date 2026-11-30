@@ -18,6 +18,7 @@ import { AgoraCapture } from '../capture/AgoraCapture';
 import type { CaptureTransport, CapturedSegment } from '../capture/CaptureTransport';
 import { MediaRecorderCapture } from '../capture/MediaRecorderCapture';
 import { BigButton, SpeakerButton } from '../components/ui';
+import { IconBack, IconCheck, IconClose, IconHeart, IconHome, IconMic, IconPencil, IconQuill, IconSpeaker, Wordmark } from '../components/icons';
 import { stringsFor, type KioskStrings } from '../i18n/strings';
 import { DemoBanner } from './DemoBanner';
 import { Recorder } from './Recorder';
@@ -251,41 +252,46 @@ export function KioskApp() {
   if (step.name === 'language') {
     body = (
       <>
-        <h1 className="text-center text-[28px] font-semibold leading-snug text-navy-900">
-          {['ta', 'hi', 'or', 'en'].map((c) => (
-            <span key={c} className="block">
-              {stringsFor(c).t.chooseLanguage}
-            </span>
-          ))}
-        </h1>
-        <div className="grid w-full grid-cols-3 gap-4">
-          {LANGUAGES.map((l) => (
-            <button
-              key={l.code}
-              onClick={() => chooseLanguage(l.code)}
-              onFocus={() => speak(l.greeting, l.bcp47)}
-              className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-3xl bg-white p-3 shadow-sm ring-2 transition
-                hover:ring-navy-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-saffron-500
-                ${demoCase?.language === l.code ? 'ring-saffron-500' : 'ring-navy-100'}`}
-            >
-              <span className="text-[34px] font-semibold leading-tight text-navy-900">{l.native}</span>
-              <span className="text-[18px] text-navy-700">{l.english}</span>
-            </button>
-          ))}
+        <div className="flex w-full flex-col items-center gap-1 pt-2 text-center">
+          <h1 className="text-[30px] font-semibold leading-tight text-ink">{stringsFor('ta').t.chooseLanguage}</h1>
+          <p className="text-[22px] leading-snug text-ink-soft">
+            {['hi', 'or', 'en'].map((c) => stringsFor(c).t.chooseLanguage).join('  ·  ')}
+          </p>
+        </div>
+        <div className="grid w-full grid-cols-3 gap-3">
+          {LANGUAGES.map((l) => {
+            const suggested = demoCase?.language === l.code;
+            return (
+              <button
+                key={l.code}
+                onClick={() => chooseLanguage(l.code)}
+                onFocus={() => speak(l.greeting, l.bcp47)}
+                className={`group relative flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl bg-card p-3 ring-1 transition
+                  hover:-translate-y-0.5 hover:shadow-[0_8px_24px_-12px_rgb(29_33_48/0.35)]
+                  ${suggested ? 'ring-2 ring-marigold' : 'ring-line hover:ring-line-strong'}`}
+              >
+                <span className="text-[34px] font-semibold leading-tight text-ink">{l.native}</span>
+                <span className="eyebrow">{l.english}</span>
+                <IconSpeaker className="absolute right-3 top-3 h-5 w-5 text-ink-faint transition group-hover:text-indigo" />
+              </button>
+            );
+          })}
         </div>
       </>
     );
   } else if (step.name === 'consent') {
     body = (
       <>
-        <Icon>🎙️</Icon>
+        <Emblem tone="indigo">
+          <IconMic className="h-12 w-12" />
+        </Emblem>
         <Prompt text={t.consent} />
         <SpeakerButton label={t.replay} onClick={() => say(t.consent)} />
-        <div className="mt-auto flex w-full flex-col gap-4">
-          <BigButton tone="confirm" icon="✓" onClick={agree}>
+        <div className="mt-auto flex w-full flex-col gap-3">
+          <BigButton tone="confirm" icon={<IconCheck />} onClick={agree} data-action="agree">
             {t.agree}
           </BigButton>
-          <BigButton tone="quiet" icon="✕" onClick={() => setStep({ name: 'declined' })}>
+          <BigButton tone="quiet" icon={<IconClose />} onClick={() => setStep({ name: 'declined' })}>
             {t.decline}
           </BigButton>
         </div>
@@ -294,9 +300,11 @@ export function KioskApp() {
   } else if (step.name === 'declined') {
     body = (
       <>
-        <Icon>🙏</Icon>
+        <Emblem tone="marigold">
+          <IconHeart className="h-12 w-12" />
+        </Emblem>
         <Prompt text={t.declined} />
-        <BigButton tone="quiet" icon="←" onClick={() => setStep({ name: 'consent' })} className="mt-auto">
+        <BigButton tone="quiet" icon={<IconBack />} onClick={() => setStep({ name: 'consent' })} className="mt-auto">
           {t.back}
         </BigButton>
       </>
@@ -308,12 +316,12 @@ export function KioskApp() {
     body = (
       <>
         <Progress current={step.free ? QUESTIONS.length : step.index + 1} total={QUESTIONS.length} />
-        <Prompt text={prompt} />
-        <SpeakerButton label={t.replay} onClick={() => say(`${prompt} ${t.tapMic}`)} />
+        <div key={q} className="rise flex flex-col items-center gap-5">
+          <Prompt text={prompt} />
+          <SpeakerButton label={t.replay} onClick={() => say(`${prompt} ${t.tapMic}`)} />
+        </div>
         {demoCase && !seedHas && (
-          <p className="rounded-lg bg-saffron-100 px-4 py-2 text-base text-navy-900">
-            Demo: this seed case has no answer here. Tap Skip.
-          </p>
+          <p className="rounded-xl bg-marigold-soft px-4 py-2 text-base text-ink">Demo: this seed case has no answer here. Tap Skip.</p>
         )}
         <div className="mt-auto w-full">
           <Recorder
@@ -332,7 +340,7 @@ export function KioskApp() {
           {step.index === 0 && !step.free && (
             <button
               onClick={() => setStep({ name: 'question', index: 0, free: true })}
-              className="mt-4 w-full rounded-2xl py-3 text-[24px] text-navy-700 underline decoration-saffron-500 decoration-2 underline-offset-4"
+              className="mt-3 w-full rounded-2xl py-3 text-[22px] font-medium text-indigo underline decoration-marigold decoration-2 underline-offset-[6px]"
             >
               {t.tellFreely}
             </button>
@@ -343,10 +351,12 @@ export function KioskApp() {
   } else if (step.name === 'processing') {
     body = (
       <>
-        <div className="relative my-10 flex h-56 w-56 items-center justify-center">
-          <span className="breathe absolute inset-0 rounded-full bg-saffron-500" />
-          <span className="breathe absolute inset-8 rounded-full bg-navy-700" style={{ animationDelay: '0.8s' }} />
-          <span className="relative text-6xl" aria-hidden>✍️</span>
+        <div className="relative mt-16 mb-6 flex h-52 w-52 items-center justify-center">
+          <span className="breathe absolute inset-0 rounded-full bg-marigold" />
+          <span className="breathe absolute inset-7 rounded-full bg-marigold/60" style={{ animationDelay: '0.9s' }} />
+          <span className="relative flex h-28 w-28 items-center justify-center rounded-full bg-indigo text-white shadow-lg">
+            <IconQuill className="h-14 w-14" strokeWidth={1.8} />
+          </span>
         </div>
         <Prompt text={t.processing} />
       </>
@@ -359,14 +369,21 @@ export function KioskApp() {
     body = (
       <>
         <Progress current={step.index + 1} total={readback.sections.length} />
-        <h2 className="text-[28px] font-semibold text-navy-700">{label}</h2>
-        <p className="w-full rounded-3xl bg-white p-6 text-[28px] leading-relaxed text-navy-950 shadow-sm">{text}</p>
+        <article key={section.section} className="rise w-full overflow-hidden rounded-3xl bg-card ring-1 ring-line">
+          <header className="flex items-center justify-between gap-3 border-b border-line bg-paper/60 px-6 py-3">
+            <h2 className="text-[24px] font-semibold text-indigo">{label}</h2>
+            <span className="tabular text-[18px] font-medium text-ink-faint">
+              {step.index + 1} / {readback.sections.length}
+            </span>
+          </header>
+          <p className="px-6 py-6 text-[28px] leading-relaxed text-ink">{text}</p>
+        </article>
         <SpeakerButton label={t.replay} onClick={() => playClip(section.tts)} />
-        <div className="mt-auto grid w-full grid-cols-2 gap-4">
-          <BigButton tone="confirm" icon="✓" onClick={confirmSection}>
+        <div className="mt-auto grid w-full grid-cols-2 gap-3">
+          <BigButton tone="confirm" icon={<IconCheck />} onClick={confirmSection} data-action="correct">
             {t.correct}
           </BigButton>
-          <BigButton tone="change" icon="✎" onClick={() => setStep({ name: 'correction', index: step.index })}>
+          <BigButton tone="change" icon={<IconPencil />} onClick={() => setStep({ name: 'correction', index: step.index })} data-action="change">
             {t.change}
           </BigButton>
         </div>
@@ -377,7 +394,9 @@ export function KioskApp() {
     const hasScript = !!demoCase && s.section === 'incident_date_time' && caseId === '2-tamil-chain';
     body = (
       <>
-        <h2 className="text-[28px] font-semibold text-navy-700">{sectionLabel(speakLang, s.section)}</h2>
+        <span className="rounded-full bg-marigold-soft px-4 py-1.5 text-[20px] font-semibold text-marigold-deep">
+          {sectionLabel(speakLang, s.section)}
+        </span>
         <Prompt text={t.correctionPrompt} />
         <SpeakerButton label={t.replay} onClick={() => say(t.correctionPrompt)} />
         <div className="mt-auto w-full">
@@ -393,7 +412,7 @@ export function KioskApp() {
             onDone={() => setStep({ name: 'processing', returnTo: step.index, afterVersion: readback.version_number })}
             seedAudio={hasScript ? () => seedAudioFor(`correction__${s.section}`) : undefined}
           />
-          <BigButton tone="quiet" icon="←" className="mt-4" onClick={() => setStep({ name: 'readback', index: step.index })}>
+          <BigButton tone="quiet" icon={<IconBack />} className="mt-3" onClick={() => setStep({ name: 'readback', index: step.index })}>
             {t.back}
           </BigButton>
         </div>
@@ -402,17 +421,19 @@ export function KioskApp() {
   } else if (step.name === 'confirmation') {
     body = (
       <>
-        <Icon>✅</Icon>
+        <Emblem tone="leaf">
+          <IconCheck className="h-14 w-14" strokeWidth={2.4} />
+        </Emblem>
         <Prompt text={t.confirmation} />
-        <div className="w-full rounded-3xl bg-white p-6 text-center shadow-sm">
-          <p className="text-[24px] text-navy-700">{t.yourReference}</p>
-          <p className="mt-2 font-mono text-[40px] font-bold tracking-wider text-navy-950">{step.reference}</p>
+        <div className="w-full rounded-3xl bg-card px-6 py-7 text-center ring-1 ring-line">
+          <p className="text-[22px] text-ink-soft">{t.yourReference}</p>
+          <p className="tabular mt-2 font-mono text-[38px] font-medium tracking-wide text-ink">{step.reference}</p>
         </div>
         <SpeakerButton
           label={t.replay}
           onClick={() => say(`${t.confirmation} ${t.yourReference} ${step.reference.split('').join(' ')}`)}
         />
-        <BigButton icon="🏠" onClick={reset} className="mt-auto">
+        <BigButton icon={<IconHome />} onClick={reset} className="mt-auto">
           {t.finish}
         </BigButton>
       </>
@@ -420,9 +441,11 @@ export function KioskApp() {
   } else if (step.name === 'error') {
     body = (
       <>
-        <Icon>🙏</Icon>
+        <Emblem tone="marigold">
+          <IconHeart className="h-12 w-12" />
+        </Emblem>
         <Prompt text={t.processingError} />
-        <BigButton icon="🏠" onClick={reset} className="mt-auto">
+        <BigButton icon={<IconHome />} onClick={reset} className="mt-auto">
           {t.finish}
         </BigButton>
       </>
@@ -430,7 +453,7 @@ export function KioskApp() {
   }
 
   return (
-    <div className="flex min-h-full flex-col">
+    <div className="flex min-h-full flex-col bg-paper">
       {demoMode && (
         <DemoBanner
           cases={cases}
@@ -444,41 +467,51 @@ export function KioskApp() {
           onRecognise={setRecognise}
         />
       )}
-      <header className="flex items-center justify-between px-6 pt-5">
-        <span className="text-[22px] font-bold tracking-tight text-navy-900">
-          Nyaya<span className="text-saffron-600">Voice</span>
-        </span>
+      <header className="mx-auto flex w-full max-w-2xl items-center justify-between px-6 pt-5">
+        <Wordmark />
         {step.name !== 'language' && (
-          <span className="flex items-center gap-2 text-[20px] text-navy-700">
+          <span className="flex items-center gap-2 rounded-full bg-card px-4 py-1.5 text-[19px] font-medium text-ink ring-1 ring-line">
             {languageInfo(lang)?.native}
             {fallback && (
-              <span className="rounded bg-saffron-100 px-2 py-0.5 text-sm" title="Prompts in this language arrive in Phase 6">
+              <span className="rounded-full bg-marigold-soft px-2 py-0.5 text-xs font-semibold text-marigold-deep" title="Prompts in this language arrive in Phase 6">
                 English prompts
               </span>
             )}
           </span>
         )}
       </header>
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center gap-6 px-6 py-6">{body}</main>
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center gap-6 px-6 pb-8 pt-6">{body}</main>
     </div>
   );
 }
 
 function Prompt({ text }: { text: string }) {
-  return <p className="text-center text-[30px] font-medium leading-snug text-navy-950">{text}</p>;
+  return <p className="max-w-[30ch] text-center text-[31px] font-semibold leading-snug text-ink [text-wrap:balance]">{text}</p>;
 }
-function Icon({ children }: { children: React.ReactNode }) {
+
+/** A large, calm symbol at the top of a message screen. */
+function Emblem({ tone, children }: { tone: 'indigo' | 'leaf' | 'marigold'; children: React.ReactNode }) {
+  const cls = {
+    indigo: 'bg-indigo text-white',
+    leaf: 'bg-leaf text-white',
+    marigold: 'bg-marigold-soft text-marigold-deep',
+  }[tone];
   return (
-    <div className="mt-6 text-[72px]" aria-hidden>
-      {children}
+    <div className="relative mt-8 flex h-28 w-28 items-center justify-center" aria-hidden>
+      <span className={`absolute inset-0 rounded-full opacity-15 ${tone === 'marigold' ? 'bg-marigold' : cls}`} style={{ transform: 'scale(1.3)' }} />
+      <span className={`relative flex h-28 w-28 items-center justify-center rounded-full ${cls}`}>{children}</span>
     </div>
   );
 }
+
 function Progress({ current, total }: { current: number; total: number }) {
   return (
-    <div className="flex gap-2" aria-label={`${current} / ${total}`}>
+    <div className="flex w-full max-w-sm gap-1.5" aria-label={`${current} / ${total}`}>
       {Array.from({ length: total }, (_, i) => (
-        <span key={i} className={`h-3 w-10 rounded-full ${i < current ? 'bg-saffron-500' : 'bg-navy-100'}`} />
+        <span
+          key={i}
+          className={`h-2 flex-1 rounded-full transition-colors ${i < current - 1 ? 'bg-leaf' : i === current - 1 ? 'bg-marigold' : 'bg-line'}`}
+        />
       ))}
     </div>
   );

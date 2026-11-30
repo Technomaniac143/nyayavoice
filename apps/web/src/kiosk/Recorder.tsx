@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { speak } from '../audio/speak';
 import { MicrophoneUnavailableError, type CaptureTransport, type CapturedSegment } from '../capture/CaptureTransport';
 import { BigButton, MicButton } from '../components/ui';
+import { IconPlay, IconRetry, IconSkip } from '../components/icons';
 import type { KioskStrings } from '../i18n/strings';
 
 type State = 'idle' | 'preparing' | 'recording' | 'saving' | 'mic_error' | 'net_error' | 'repeat';
@@ -105,11 +106,11 @@ export function Recorder({
   if (state === 'mic_error' || state === 'net_error' || state === 'repeat') {
     return (
       <div className="flex w-full flex-col items-center gap-6">
-        <p role="alert" className="rounded-2xl bg-saffron-100 p-6 text-center text-[26px] text-navy-900">
+        <p role="alert" className="rounded-2xl bg-marigold-soft p-6 text-center text-[26px] font-medium text-ink ring-1 ring-marigold/40">
           {state === 'mic_error' ? t.micDenied : t.networkDrop}
         </p>
         <BigButton
-          icon="↻"
+          icon={<IconRetry />}
           onClick={() => (state === 'net_error' && pending.current ? send(pending.current) : setState('idle'))}
         >
           {t.retry}
@@ -126,7 +127,7 @@ export function Recorder({
         label={t.done}
         disabled={state === 'saving' || state === 'preparing'}
       />
-      <p className="h-10 text-[24px] text-navy-700" aria-live="polite">
+      <p className="tabular h-10 text-[24px] font-medium text-ink-soft" aria-live="polite">
         {state === 'preparing' && t.preparing}
         {state === 'recording' && `${t.recording} ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`}
         {state === 'saving' && t.saving}
@@ -134,13 +135,13 @@ export function Recorder({
       {state === 'idle' && seedAudio && (
         <button
           onClick={async () => send(await seedAudio())}
-          className="rounded-full border-2 border-dashed border-saffron-500 px-5 py-2 text-lg text-navy-800 hover:bg-saffron-100"
+          className="inline-flex items-center gap-2 rounded-full border-2 border-dashed border-marigold px-5 py-2 text-lg font-medium text-ink hover:bg-marigold-soft"
         >
-          ▶ Use seed audio (demo)
+          <IconPlay className="h-4 w-4" /> Use seed audio (demo)
         </button>
       )}
       {state === 'idle' && onSkip && (
-        <BigButton tone="quiet" icon="⏭" onClick={onSkip}>
+        <BigButton tone="quiet" icon={<IconSkip />} onClick={onSkip} data-action="skip">
           {t.skip}
         </BigButton>
       )}
