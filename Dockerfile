@@ -42,3 +42,10 @@ EXPOSE 4000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=5 \
   CMD wget -qO- http://127.0.0.1:4000/api/health >/dev/null || exit 1
 ENTRYPOINT ["sh", "/app/docker/api-entrypoint.sh"]
+
+# ---- render: one service that is both API and web app (the default, last stage).
+# Hosts like Render expose a single port, so the API serves the built bundle itself.
+# docker compose names its targets (api, web) and never builds this stage.
+FROM api AS render
+COPY --from=web-build /app/apps/web/dist /app/apps/web/dist
+ENV WEB_DIST_DIR=/app/apps/web/dist

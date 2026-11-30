@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
 import type pg from 'pg';
@@ -51,6 +52,15 @@ export function createApp(deps: AppDeps) {
   app.use('/api/auth', authRouter(deps));
   app.use('/api/officer', officerRouter(deps));
   if (config.demoMode) app.use('/api/demo', demoRouter());
+
+  // Single-service hosting (e.g. Render): serve the built kiosk and officer app from the API.
+  // Docker Compose leaves WEB_DIST_DIR unset and nginx serves the app instead.
+  if (config.webDistDir) {
+    const dist = config.webDistDir;
+    app.use(express.static(dist, { index: false, maxAge: '1h' }));
+    // Page routes fall back to index.html. A missing asset or API path stays a 404.
+    app.get(/^\/(?!api\/|ws$|assets\/).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+  }
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof ZodError) {

@@ -83,6 +83,8 @@ export const config = {
   },
   apiPort: Number(env('API_PORT', '4000')),
   webOrigin: env('WEB_ORIGIN', 'http://localhost:5173'),
+  /** When set, the API also serves the built web app from this folder (single-service hosting). */
+  webDistDir: process.env.WEB_DIST_DIR || undefined,
   stationId: env('STATION_ID', 'DEMO-STN-001'),
   jwtSecret: () => env('JWT_SECRET', process.env.NODE_ENV === 'test' ? 'test-secret' : undefined),
   piiKeyHex: () => env('PII_ENCRYPTION_KEY', process.env.NODE_ENV === 'test' ? '0'.repeat(64) : undefined),
