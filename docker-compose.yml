@@ -1,9 +1,9 @@
 # NyayaVoice: local stack in Docker.
 #   docker compose up --build        → http://localhost:8080 (kiosk) and /officer
 #
-# It reads .env from this folder (copy .env.example). Values below override the ones that
-# differ inside Docker (database host, ports, storage path). JWT_SECRET and
-# PII_ENCRYPTION_KEY are required: the stack refuses to start without them.
+# No setup needed: .env is optional. When present, its values are used, and the ones below
+# override what differs inside Docker (database host, ports, storage path). JWT_SECRET and
+# PII_ENCRYPTION_KEY are generated on first start when not set.
 
 services:
   db:
@@ -42,12 +42,15 @@ services:
       DB_APP_USER: ${DB_APP_USER:-nyaya_app}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:-nyaya-dev-app}
       DATABASE_URL: "" # always build the app-role URL from the values above
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
-      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?Set PII_ENCRYPTION_KEY in .env (64 hex chars, see .env.example)}
+      # Optional: when unset, the entrypoint generates them once and keeps them in the secrets volume.
+      JWT_SECRET: ${JWT_SECRET:-}
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:-}
       STORAGE_DIR: ./storage
     volumes:
       # Write-once evidence storage (SRS-P-002). Kept in a named volume so it survives rebuilds.
       - evidence:/app/apps/api/storage
+      # Generated JWT and PII keys. Deleting this volume makes stored PII maps unreadable.
+      - secrets:/app/secrets
     depends_on:
       db:
         condition: service_healthy
@@ -65,3 +68,4 @@ services:
 volumes:
   pgdata:
   evidence:
+  secrets:

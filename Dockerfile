@@ -34,8 +34,9 @@ EXPOSE 80
 # ---- api runtime
 FROM source AS api
 # Evidence storage and generated seed audio are writable. Everything else stays root-owned.
-RUN mkdir -p apps/api/storage apps/api/seed/audio \
- && chown -R node:node apps/api/storage apps/api/seed/audio
+RUN mkdir -p apps/api/storage apps/api/seed/audio secrets \
+ && chown -R node:node apps/api/storage apps/api/seed/audio secrets \
+ && chmod 700 secrets
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=5 \

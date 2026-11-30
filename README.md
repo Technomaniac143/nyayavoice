@@ -62,10 +62,15 @@ npm run dev                   # API on :4000, web on :5173
 
 ### Run it with Docker
 
+Only Docker is needed: no Node, no PostgreSQL and no `.env`.
+
 ```bash
-cp .env.example .env     # then set JWT_SECRET and PII_ENCRYPTION_KEY (both required)
+git clone https://github.com/Technomaniac143/nyayavoice.git
+cd nyayavoice
 docker compose up --build
 ```
+
+The first build takes a few minutes. On first start, the API generates `JWT_SECRET` and `PII_ENCRYPTION_KEY` and keeps them in the `secrets` volume. To use your own, set them in `.env` (copy `.env.example`).
 
 - **Kiosk:** http://localhost:8080
 - **Officer dashboard:** http://localhost:8080/officer, logging in as `officer1` / `demo1234`.
@@ -80,7 +85,8 @@ docker compose up --build
 **Settings:**
 - `WEB_PORT` changes the host port.
 - `SEED_ON_START=false` skips the demo seeds.
-- `docker compose down -v` wipes the database and the evidence volume. Demo data only.
+- `docker compose down` stops everything and keeps the data. `docker compose down -v` wipes the database, the evidence volume and the generated secrets. Demo data only.
+- If port 8080 is taken, run `WEB_PORT=8090 docker compose up --build` (PowerShell: `$env:WEB_PORT=8090; docker compose up --build`).
 - The Phase 2/3 settings in `.env` (Agora, S3, Sarvam, Gemini) pass through to the API container. The database host, ports and storage path are overridden for Docker.
 
 Needs Docker Compose v2.24 or later (for the optional `.env` file).
