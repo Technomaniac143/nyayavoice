@@ -12,7 +12,9 @@ const RULES = `Rules you must follow without exception:
 3. If information for a field was not given, leave that field null (or the list empty). Never guess or fill it in.
 4. original_language_quote MUST be copied character-for-character from the masked_transcript of the segment named in segment_id. Do not translate, correct, or re-punctuate it.
 5. Placeholders such as [PERSON_1], [PHONE_1] and [ID_1] stand for personal details. Copy them exactly as given. Never guess what they stand for, and never invent new ones.
-6. Do not suggest legal sections. Do not give legal advice.`;
+6. Do not suggest legal sections. Do not give legal advice.
+7. Write each value in English using the words of that segment's masked_translation. You may change the person ("I" becomes "the complainant") and the tense, and you may leave words out, but do not introduce any word that is not in the complainant's translated words. The server rejects values that do.
+8. Set audio_timestamp to "00:00". The server fills it in from the audio.`;
 
 const FIELD_SHAPE = `Each field value is an object:
 {"value": "<English text for the FIR draft>", "original_language_quote": "<exact substring of that segment's masked_transcript>", "source": "complainant_verbatim" | "complainant_paraphrased" | "ai_inferred", "segment_id": "<id>", "audio_timestamp": "mm:ss"}`;

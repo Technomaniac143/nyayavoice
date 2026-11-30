@@ -6,6 +6,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import { FIELD_NAMES, LANGUAGE_CODES, QUESTIONS, SECTION_ORDER, type FieldName, type ReadbackPayload, type TtsClip } from '@nyaya/shared';
 import { requireKioskSession, signToken } from '../auth/middleware.js';
+import { signedClipUrl, verifyClipSignature } from '../auth/signedUrl.js';
 import { config } from '../config.js';
 import { getDemoCase } from '../demo/cases.js';
 import { ingestAgoraRecording } from '../domain/agoraIngest.js';
@@ -13,6 +14,13 @@ import { enqueueStoredSegment, ingestSegment, markCorrectionRequested } from '..
 import { isServerRecording } from '../services/transport/TransportService.js';
 import { computeMasterHash, latestVersion } from '../domain/versions.js';
 import type { AppDeps } from '../app.js';
+
+/** Stored audio is never exposed directly: the kiosk gets a short-lived signed link (SRS-A-010). */
+function toClientClip(clipId: string, tts: any): TtsClip {
+  if (tts?.mode === 'stored') return { mode: 'audio', url: signedClipUrl(clipId) };
+  if (tts?.mode === 'audio') return tts;
+  return { mode: 'browser', text: tts?.text ?? '', lang: tts?.lang ?? 'en-IN' };
+}
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } });
 
@@ -247,8 +255,8 @@ export function sessionRouter({ db, services, queue, notifier }: AppDeps) {
       res.status(202).json({ status: s.rows[0]?.status ?? 'unknown' });
       return;
     }
-    const clips = await db.query<{ section: string; spoken_text: string; tts_json: TtsClip }>(
-      'SELECT section, spoken_text, tts_json FROM readback_clips WHERE version_id = $1',
+    const clips = await db.query<{ id: string; section: string; spoken_text: string; tts_json: any }>(
+      'SELECT id, section, spoken_text, tts_json FROM readback_clips WHERE version_id = $1',
       [v.id],
     );
     const latest = await db.query<{ section: string; verdict: string }>(
@@ -261,7 +269,7 @@ export function sessionRouter({ db, services, queue, notifier }: AppDeps) {
       session_id: sessionId,
       version_number: v.version_number,
       sections: clips.rows
-        .map((c) => ({ section: c.section as FieldName, spoken_text: c.spoken_text, tts: c.tts_json, verified: ok.has(c.section) }))
+        .map((c) => ({ section: c.section as FieldName, spoken_text: c.spoken_text, tts: toClientClip(c.id, c.tts_json), verified: ok.has(c.section) }))
         .sort((a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section)),
     };
     res.json({ status: s.rows[0].status, ...payload });
@@ -304,5 +312,28 @@ export function sessionRouter({ db, services, queue, notifier }: AppDeps) {
     res.json({ reference_number: s.rows[0].reference_number, master_audio_sha256: master });
   });
 
+  return r;
+}
+
+/** Read-back audio by signed link (SRS-A-010, SRS-T-010). */
+export function ttsRouter({ db, services }: AppDeps) {
+  const r = Router();
+  r.get('/:clipId', async (req, res) => {
+    const clipId = String(req.params.clipId);
+    if (!/^[0-9a-f-]{36}$/.test(clipId) || !verifyClipSignature(clipId, req.query.exp as string, req.query.sig as string)) {
+      res.status(403).json({ error: 'invalid or expired link' });
+      return;
+    }
+    const c = await db.query<{ tts_json: any }>('SELECT tts_json FROM readback_clips WHERE id = $1', [clipId]);
+    const tts = c.rows[0]?.tts_json;
+    if (tts?.mode !== 'stored') {
+      res.status(404).end();
+      return;
+    }
+    const bytes = await services.storage.read(tts.uri);
+    res.setHeader('Content-Type', tts.mimeType ?? 'audio/mpeg');
+    res.setHeader('Cache-Control', 'private, max-age=600');
+    res.send(bytes);
+  });
   return r;
 }

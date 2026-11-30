@@ -206,3 +206,9 @@ export type TransportSessionInfo =
       /** startProxyServer mode to retry with on a firewalled network: 5 = TCP/TLS 443 (SRS-T-005, SRS-N-016). */
       proxyMode: 5;
     };
+
+/** Sarvam uses BCP-47 codes, and Odia is "od-IN", not "or-IN" (Sarvam docs, Saaras language table). */
+export function providerLanguageCode(code: string): string {
+  if (code === 'or') return 'od-IN';
+  return `${code}-IN`;
+}

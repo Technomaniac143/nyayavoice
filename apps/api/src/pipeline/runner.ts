@@ -7,7 +7,7 @@
 // is the evidence for SRS-N-013. Stages are idempotent: re-running one never duplicates
 // records (SRS-P-010).
 import type pg from 'pg';
-import { sectionLabel, SECTION_ORDER, type FieldName, type PipelineStage, type StructuredDraft, type WsMessage } from '@nyaya/shared';
+import { languageInfo, sectionLabel, SECTION_ORDER, type FieldName, type PipelineStage, type StructuredDraft, type WsMessage } from '@nyaya/shared';
 import { withTransaction } from '../db/pool.js';
 import { entriesOf, latestVersion, rowsFromDraft, sha256Hex, writeVersion } from '../domain/versions.js';
 import { applyGuardrails, type GuardFlag } from '../guardrails/grounding.js';
@@ -18,6 +18,8 @@ import type { LlmCall, LlmSegmentInput } from '../services/llm/LlmService.js';
 import { MaskingState, PLACEHOLDER_RE, UnknownPlaceholderError } from '../services/masking/MaskingService.js';
 import type { PipelineJob } from '../services/queue/JobQueue.js';
 import { loadMaskingState, saveNewEntries } from './piiStore.js';
+import { timestampFor } from '../domain/timestamps.js';
+import type { Timing, TranscribeResult } from '../services/speech/SpeechService.js';
 
 export class HashGateError extends Error {
   constructor(segmentId: string) {
@@ -78,6 +80,8 @@ interface SegmentRow {
   byte_size: string;
   is_correction_of: FieldName | null;
   client_hint_text: string | null;
+  start_ms: number | null;
+  end_ms: number | null;
   language_code: string;
   demo_case_id: string | null;
 }
@@ -120,21 +124,32 @@ export async function processSegment(ctx: PipelineContext, sessionId: string, se
     if (!gate.rowCount) throw new HashGateError(segmentId);
     const done = await ctx.db.query('SELECT 1 FROM transcripts WHERE segment_id = $1', [segmentId]);
     if (done.rowCount) return { skipped: true };
-    const t = await speech.transcribe({
-      audio: await storage.read(seg.storage_uri),
-      mimeType: seg.mime_type,
-      languageCode: seg.language_code,
-      hints: {
-        demoCaseId: seg.demo_case_id,
-        questionId: seg.question_id,
-        correctionOf: seg.is_correction_of,
-        clientText: seg.client_hint_text,
-      },
-    });
+    let t: TranscribeResult;
+    try {
+      t = await speech.transcribe({
+        audio: await storage.read(seg.storage_uri),
+        mimeType: seg.mime_type,
+        languageCode: seg.language_code,
+        durationMs: seg.start_ms != null && seg.end_ms != null ? seg.end_ms - seg.start_ms : null,
+        hints: {
+          demoCaseId: seg.demo_case_id,
+          questionId: seg.question_id,
+          correctionOf: seg.is_correction_of,
+          clientText: seg.client_hint_text,
+        },
+      });
+    } catch (e) {
+      // SRS-P-007 / SRS-P-008: the provider failed even after its retries. If the browser
+      // recognised the speech, use that (and label it). Otherwise surface the error. The
+      // stored audio is kept either way.
+      const hint = seg.client_hint_text?.trim();
+      if (!hint) throw e;
+      t = { text: hint, engine: `browser-web-speech (fallback: ${String((e as Error).message).slice(0, 120)})` };
+    }
     await ctx.db.query(
-      `INSERT INTO transcripts (segment_id, original_text, language_code, engine) VALUES ($1,$2,$3,$4)
-       ON CONFLICT (segment_id) DO NOTHING`,
-      [segmentId, t.text, seg.language_code, t.engine],
+      `INSERT INTO transcripts (segment_id, original_text, language_code, engine, timings, provider_ref)
+       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (segment_id) DO NOTHING`,
+      [segmentId, t.text, seg.language_code, t.engine, t.timings ? JSON.stringify(t.timings) : null, t.providerRef ?? null],
     );
     return { detail: t.engine };
   });
@@ -237,15 +252,26 @@ async function callValidated<T>(
   throw lastErr;
 }
 
-function unmaskDraft(ctx: PipelineContext, draft: StructuredDraft, state: MaskingState): StructuredDraft {
+/** Unmask on the server and fill in each field's audio timestamp from the STT timings. */
+function unmaskDraft(
+  ctx: PipelineContext,
+  draft: StructuredDraft,
+  state: MaskingState,
+  transcripts: Map<string, { original_text: string; timings: Timing[] | null }>,
+): StructuredDraft {
   const { masking } = ctx.services;
   const out: Record<string, unknown> = {};
   for (const [field, v] of Object.entries(draft)) {
-    const one = (e: any) => ({
-      ...e,
-      value: masking.unmask(e.value, state, 'english'),
-      original_language_quote: masking.unmask(e.original_language_quote, state, 'original'),
-    });
+    const one = (e: any) => {
+      const quote = masking.unmask(e.original_language_quote, state, 'original');
+      const t = transcripts.get(e.segment_id);
+      return {
+        ...e,
+        value: masking.unmask(e.value, state, 'english'),
+        original_language_quote: quote,
+        audio_timestamp: t ? timestampFor(t.original_text, t.timings, quote) : e.audio_timestamp,
+      };
+    };
     out[field] = Array.isArray(v) ? v.map(one) : v ? one(v) : null;
   }
   return out as StructuredDraft;
@@ -340,7 +366,12 @@ async function structureAndPublish(
   await runStage(ctx, sessionId, null, 'unmask', async () => {
     version = await withTransaction(async (client) => {
       const state = await loadMaskingState(client, sessionId);
-      const draft = unmaskDraft(ctx, merged, state);
+      const tr = await client.query<{ segment_id: string; original_text: string; timings: Timing[] | null }>(
+        `SELECT t.segment_id, t.original_text, t.timings FROM transcripts t JOIN audio_segments s ON s.id = t.segment_id
+         WHERE s.session_id = $1`,
+        [sessionId],
+      );
+      const draft = unmaskDraft(ctx, merged, state, new Map(tr.rows.map((r) => [r.segment_id, r])));
       const w = await writeVersion(client, {
         sessionId,
         reason: corr ? 'correction' : 'initial',
@@ -375,13 +406,53 @@ async function structureAndPublish(
       version.versionId,
     ]);
     const draft = v.rows[0].fields_json;
+    // A correction changes one section. Reuse earlier read-back for sections whose English
+    // values are unchanged, so we don't pay for (and wait on) translation and speech again.
+    const previous = new Map<string, { values: string; spoken_text: string; tts_json: unknown }>();
+    if (corr) {
+      const prev = await ctx.db.query<{ section: string; spoken_text: string; tts_json: unknown; fields_json: StructuredDraft }>(
+        `SELECT c.section, c.spoken_text, c.tts_json, v.fields_json FROM readback_clips c JOIN fir_versions v ON v.id = c.version_id
+         WHERE c.version_id = $1`,
+        [corr.baseVersionId],
+      );
+      for (const p of prev.rows) {
+        previous.set(p.section, {
+          values: JSON.stringify(entriesOf(p.fields_json, p.section as FieldName).map((e) => e.value)),
+          spoken_text: p.spoken_text,
+          tts_json: p.tts_json,
+        });
+      }
+    }
     for (const section of SECTION_ORDER) {
       const entries = entriesOf(draft, section);
       if (!entries.length) continue;
+      const reuse = previous.get(section);
+      if (reuse && reuse.values === JSON.stringify(entries.map((e) => e.value))) {
+        await ctx.db.query(
+          `INSERT INTO readback_clips (version_id, section, spoken_text, tts_json) VALUES ($1,$2,$3,$4)
+           ON CONFLICT (version_id, section) DO NOTHING`,
+          [version.versionId, section, reuse.spoken_text, JSON.stringify(reuse.tts_json)],
+        );
+        continue;
+      }
+      // Read back what the FIR draft says, translated back into the complainant's language,
+      // so they verify the written record, not their own words (SRS-C-008).
       const parts: string[] = [];
       for (const e of entries) parts.push((await speech.translate(e.value, 'en', info.language_code)).text);
       const spoken = `${sectionLabel(info.language_code, section)}. ${parts.join(' ')}`;
-      const clip = await speech.synthesize(spoken, info.language_code);
+      const fallback = { mode: 'browser' as const, text: spoken, lang: languageInfo(info.language_code)?.bcp47 ?? 'en-IN' };
+      let clip: unknown = fallback;
+      try {
+        const out = await speech.synthesize(spoken, info.language_code);
+        if (out.mode === 'bytes') {
+          // Stored write-once and served only through short-lived signed links (SRS-A-010).
+          const stored = await ctx.services.storage.putNew(`tts/${version.versionId}/${section}.mp3`, out.bytes);
+          clip = { mode: 'stored', uri: stored.uri, mimeType: out.mimeType, engine: out.engine, fallback };
+        } else clip = out;
+      } catch (e) {
+        // SRS-P-007/008: if speech synthesis fails, the tablet speaks the text itself.
+        clip = { ...fallback, note: `tts failed: ${String((e as Error).message).slice(0, 160)}` };
+      }
       await ctx.db.query(
         `INSERT INTO readback_clips (version_id, section, spoken_text, tts_json) VALUES ($1,$2,$3,$4)
          ON CONFLICT (version_id, section) DO NOTHING`,

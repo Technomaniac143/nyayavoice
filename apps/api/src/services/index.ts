@@ -9,6 +9,8 @@ import type { LlmService } from './llm/LlmService.js';
 import type { MaskingService } from './masking/MaskingService.js';
 import { RuleBasedMasker } from './masking/RuleBasedMasker.js';
 import { MockSpeechService } from './speech/MockSpeechService.js';
+import { SarvamSpeechService } from './speech/SarvamSpeechService.js';
+import { GeminiLlmService } from './llm/GeminiLlmService.js';
 import type { SpeechService } from './speech/SpeechService.js';
 import { LocalWriteOnceStorage } from './storage/LocalWriteOnceStorage.js';
 import { S3WriteOnceStorage } from './storage/S3WriteOnceStorage.js';
@@ -69,13 +71,30 @@ export function createTransport(): TransportService {
   );
 }
 
+export function createSpeech(): SpeechService {
+  if (config.services.speech !== 'sarvam') return new MockSpeechService();
+  const s = config.sarvam;
+  return new SarvamSpeechService({
+    apiKey: s.apiKey(),
+    sttModel: s.sttModel,
+    translateModel: s.translateModel,
+    ttsModel: s.ttsModel,
+    ttsSpeaker: s.ttsSpeaker,
+  });
+}
+
+export function createLlm(): LlmService {
+  if (config.services.llm !== 'gemini') return new MockLlmService();
+  return new GeminiLlmService({ apiKey: config.gemini.apiKey(), model: config.gemini.model, minGapMs: config.gemini.minGapMs });
+}
+
 export function createServices(): Services {
   return {
     transport: createTransport(),
-    speech: new MockSpeechService(),
+    speech: createSpeech(),
     // The name dictionary comes from the seed cases. NER is the P1 follow-up (SRS-M-003).
     masking: new RuleBasedMasker(loadDemoCases().flatMap((c) => c.names)),
-    llm: new MockLlmService(),
+    llm: createLlm(),
     storage: createStorage(),
   };
 }

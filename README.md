@@ -10,14 +10,15 @@ The specs are in [`docs/`](docs/): the PRD, the SRS, the phases, the APIs and th
 
 - **Phase 1 (done): Demo Mode end to end.** The kiosk and officer dashboard run with **no API keys and no Agora account**. Audio is captured with MediaRecorder, and speech and the LLM are mocked behind the real interfaces.
 - **Phase 2 (built; needs your Agora account and S3 bucket for the live test): Agora transport and evidence capture.** See [Phase 2](#phase-2-agora-transport-and-evidence-capture) below.
+- **Phase 3 (built; needs Sarvam and Gemini keys for the live check): Hindi through real Sarvam speech and Gemini.** See [Phase 3](#phase-3-one-real-language-hindi-through-the-full-pipeline) below.
 
 | Service | Interface | Implementations | Later |
 | --- | --- | --- | --- |
 | Transport (server) | `apps/api/src/services/transport/TransportService.ts` | `UploadTransport`, `AgoraTransport` (Cloud Recording) | |
 | Capture (client) | `apps/web/src/capture/CaptureTransport.ts` | `MediaRecorderCapture`, `AgoraCapture` (Web SDK 4.24) | |
-| Speech | `apps/api/src/services/speech/SpeechService.ts` | `MockSpeechService` (seed scripts, browser TTS) | Sarvam (Phase 3) |
+| Speech | `apps/api/src/services/speech/SpeechService.ts` | `MockSpeechService`, `SarvamSpeechService` (saaras verbatim, mayura, bulbul) | |
 | Masking | `apps/api/src/services/masking/MaskingService.ts` | `RuleBasedMasker` (Indic digits, spoken digits, phone/Aadhaar/PAN/EPIC, name list) | plus NER (P1) |
-| LLM | `apps/api/src/services/llm/LlmService.ts` | `MockLlmService`, plus the real prompts in `prompts.ts` | Gemini, OpenAI or Anthropic (Phase 3) |
+| LLM | `apps/api/src/services/llm/LlmService.ts` | `MockLlmService`, `GeminiLlmService` | OpenAI / Anthropic adapters |
 | Storage | `apps/api/src/services/storage/StorageService.ts` | `LocalWriteOnceStorage`, `S3WriteOnceStorage` | |
 | Queue | `apps/api/src/services/queue/JobQueue.ts` | `InProcessQueue` | BullMQ once Redis is available |
 
@@ -62,7 +63,7 @@ npm run dev                   # API on :4000, web on :5173
 ### Checks
 
 ```bash
-npm test          # 67 tests: append-only grants, hash gate, masking, guardrails, pipeline, Agora flow (fake Cloud Recording)
+npm test          # 84 tests: append-only grants, hash gate, masking, guardrails, pipeline, Agora flow, Sarvam + Gemini adapters (fake HTTP)
 npm run smoke     # with `npm run dev` running: 63 HTTP/WebSocket checks as kiosk and officer
 npm run typecheck
 ```
@@ -108,3 +109,25 @@ Set `DEMO_MODE=false`, `TRANSPORT=agora` and `STORAGE=s3`, and fill in the Phase
 - **Not yet verified, because it needs your accounts:** a real recording landing in a real Mumbai bucket. The fake was built from Agora's docs (checked 2026-11-30). The object key naming, the MP3 output and the encryption with `decryptionMode: 8` must be confirmed on the first live run.
 
 **Claims to keep out of the pitch until confirmed:** Agora documents `setArea(INDIA)` but states **no India-only routing guarantee** (SRS-T-003 stays *verify*). AI Noise Suppression (`agora-extension-ai-denoiser`, P1) is not enabled yet. Its effect on speech-to-text accuracy should be measured first.
+
+## Phase 3: one real language (Hindi) through the full pipeline
+
+Set `DEMO_MODE=false`, `SPEECH=sarvam`, `LLM=gemini`, `TRANSPORT=upload` and `STORAGE=local`, and add `SARVAM_API_KEY` and `GEMINI_API_KEY`. Then run `npm run db:setup`, which applies migration `003`.
+
+**Live check (the Phase 3 exit criterion):** `npm run live:check`. Sarvam reads seed case 1 aloud in Hindi (synthetic voice). That audio goes through the real pipeline: store, hash, verbatim STT, translate, mask, Gemini structuring and flags, unmask, and read-back TTS. The script prints each stage and saves the read-back MP3s under `apps/api/storage/live-check/<reference>/`. Use `npm run live:check -- ta` for Tamil. For a real voice, use the kiosk with the settings above.
+
+**What each stage does:**
+- **Speech-to-text:** Sarvam `saaras:v4` in **verbatim** mode, which keeps fillers and spoken numbers exactly as said. It requests segment timestamps, so each FIR field plays from the moment its quote was spoken. Answers over 30 s use Sarvam's batch job API (up to 2 h). If Sarvam fails and the browser recognised the speech, that text is used and labelled (SRS-P-007/008).
+- **Translation:** `mayura:v1` in formal mode, in a separate step from transcription. The read-back is the **draft translated back** into the complainant's language, so they verify the written record rather than their own words.
+- **Read-back:** `bulbul:v4-flash` MP3, stored write-once and played on the tablet through 15-minute signed links. If speech synthesis fails, the tablet's own voice reads the text.
+- **LLM:** Gemini `gemini-3.5-flash-lite` through `generateContent`, with schema-constrained JSON and temperature 0. It sees masked text only. The prompt asks it to reuse the complainant's translated words, and the no-addition check rejects anything else.
+
+**What's verified:**
+- **Without keys:** 84 tests. Fake Sarvam and Gemini HTTP check every request we send: model names, verbatim mode, `od-IN` for Odia, mayura's 1,000-character split, bulbul MP3 at pace 0.9, the batch path with the PUT upload, retry rules, Gemini's schema and temperature, and `retryDelay` handling. An end-to-end Hindi run then proves: masked-only Gemini traffic, timestamps from STT timings (`00:09`), rejection of embellished wording, and read-back delivered as MP3 behind signed links.
+- **With keys:** run `npm run live:check`. That has not been run yet.
+
+**Known gaps (be honest in the pitch):**
+- Real **names** are masked only if they are in the dictionary. Phone, Aadhaar and other ID numbers are always masked (P0), but name and address NER is P1, so **real names currently reach Gemini**.
+- Sarvam receives the raw audio, and batch jobs upload to Sarvam's Azure storage. Sarvam's data policy is per workspace: set it to 0 days. No "no training" term was found.
+- Gemini on the free tier may use prompts for product improvement. Use a billing-enabled project.
+- The kiosk's spoken *instructions* still use the browser's voice. Only the read-back uses Sarvam.

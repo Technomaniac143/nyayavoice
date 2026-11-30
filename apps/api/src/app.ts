@@ -7,7 +7,7 @@ import { config } from './config.js';
 import { agoraWebhookRouter } from './routes/agoraWebhook.js';
 import { authRouter, officerRouter } from './routes/officer.js';
 import { demoRouter } from './routes/demo.js';
-import { sessionRouter } from './routes/session.js';
+import { sessionRouter, ttsRouter } from './routes/session.js';
 import type { Services } from './services/index.js';
 import type { JobQueue } from './services/queue/JobQueue.js';
 import type { Notifier } from './ws/notifier.js';
@@ -47,6 +47,7 @@ export function createApp(deps: AppDeps) {
   });
 
   app.use('/api/sessions', sessionRouter(deps));
+  app.use('/api/tts', ttsRouter(deps));
   app.use('/api/auth', authRouter(deps));
   app.use('/api/officer', officerRouter(deps));
   if (config.demoMode) app.use('/api/demo', demoRouter());

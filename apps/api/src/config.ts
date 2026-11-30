@@ -36,8 +36,8 @@ export const config = {
   services: {
     transport: pick('TRANSPORT', 'upload', ['upload', 'agora'] as const),
     storage: pick('STORAGE', 'local', ['local', 's3'] as const),
-    speech: pick('SPEECH', 'mock', ['mock'] as const), // 'sarvam' arrives in Phase 3
-    llm: pick('LLM', 'mock', ['mock'] as const), // gemini / openai / anthropic arrive in Phase 3
+    speech: pick('SPEECH', 'mock', ['mock', 'sarvam'] as const),
+    llm: pick('LLM', 'mock', ['mock', 'gemini'] as const), // openai / anthropic can be added behind the same interface
   },
   agora: {
     appId: () => env('AGORA_APP_ID'),
@@ -58,6 +58,19 @@ export const config = {
     /** Write-only keys handed to Agora so the recorder can PUT into our bucket. Use a separate, PUT-only IAM user. */
     storageAccessKey: () => env('AGORA_S3_ACCESS_KEY_ID'),
     storageSecretKey: () => env('AGORA_S3_SECRET_ACCESS_KEY'),
+  },
+  sarvam: {
+    apiKey: () => env('SARVAM_API_KEY'),
+    sttModel: env('SARVAM_STT_MODEL', 'saaras:v4'),
+    // mayura:v1: in this team's earlier tests, sarvam-translate:v1 added events that were never spoken.
+    translateModel: env('SARVAM_TRANSLATE_MODEL', 'mayura:v1'),
+    ttsModel: env('SARVAM_TTS_MODEL', 'bulbul:v4-flash'),
+    ttsSpeaker: process.env.SARVAM_TTS_SPEAKER || undefined,
+  },
+  gemini: {
+    apiKey: () => env('GEMINI_API_KEY'),
+    model: env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+    minGapMs: Number(env('GEMINI_MIN_GAP_MS', '0')),
   },
   s3: {
     bucket: () => env('S3_BUCKET'),

@@ -14,7 +14,8 @@
     "smoke": "npm run smoke -w @nyaya/api",
     "test": "npm run test -w @nyaya/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "build": "npm run build -w @nyaya/web"
+    "build": "npm run build -w @nyaya/web",
+    "live:check": "npm run live:check -w @nyaya/api --"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",
