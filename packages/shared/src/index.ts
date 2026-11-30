@@ -1,0 +1,139 @@
+// Shared types and constants for NyayaVoice (API + web).
+// Field schema follows SRS section 11.2; flags follow SRS section 6.
+
+/** The nine supported languages (SRS-C-001). */
+export const LANGUAGES = [
+  { code: 'ta', bcp47: 'ta-IN', english: 'Tamil', native: 'தமிழ்', greeting: 'வணக்கம்' },
+  { code: 'hi', bcp47: 'hi-IN', english: 'Hindi', native: 'हिन्दी', greeting: 'नमस्ते' },
+  { code: 'te', bcp47: 'te-IN', english: 'Telugu', native: 'తెలుగు', greeting: 'నమస్కారం' },
+  { code: 'bn', bcp47: 'bn-IN', english: 'Bengali', native: 'বাংলা', greeting: 'নমস্কার' },
+  { code: 'or', bcp47: 'or-IN', english: 'Odia', native: 'ଓଡ଼ିଆ', greeting: 'ନମସ୍କାର' },
+  { code: 'mr', bcp47: 'mr-IN', english: 'Marathi', native: 'मराठी', greeting: 'नमस्कार' },
+  { code: 'kn', bcp47: 'kn-IN', english: 'Kannada', native: 'ಕನ್ನಡ', greeting: 'ನಮಸ್ಕಾರ' },
+  { code: 'en', bcp47: 'en-IN', english: 'English', native: 'English', greeting: 'Hello' },
+  { code: 'ml', bcp47: 'ml-IN', english: 'Malayalam', native: 'മലയാളം', greeting: 'നമസ്കാരം' },
+] as const;
+
+export type LanguageCode = (typeof LANGUAGES)[number]['code'];
+export const LANGUAGE_CODES = LANGUAGES.map((l) => l.code) as LanguageCode[];
+export function languageInfo(code: string) {
+  return LANGUAGES.find((l) => l.code === code);
+}
+
+/** Scalar FIR fields and list fields (SRS-L-002). */
+export const SCALAR_FIELDS = [
+  'incident_date_time',
+  'location',
+  'description',
+  'property_or_injury',
+  'reason_for_delay',
+] as const;
+export const LIST_FIELDS = ['accused', 'witnesses'] as const;
+export type ScalarFieldName = (typeof SCALAR_FIELDS)[number];
+export type ListFieldName = (typeof LIST_FIELDS)[number];
+export type FieldName = ScalarFieldName | ListFieldName;
+export const FIELD_NAMES: FieldName[] = [...SCALAR_FIELDS, ...LIST_FIELDS];
+
+/** Fields whose absence raises a MISSING flag (SRS-F-005, SRS-L-008). */
+export const REQUIRED_FIELDS: FieldName[] = ['incident_date_time', 'location', 'description', 'accused'];
+
+/** SRS-L-004 */
+export type FieldSource = 'complainant_verbatim' | 'complainant_paraphrased' | 'ai_inferred';
+export const FIELD_SOURCES: FieldSource[] = ['complainant_verbatim', 'complainant_paraphrased', 'ai_inferred'];
+
+/** One field value with provenance (SRS-L-003, SRS 11.2). */
+export interface FirFieldValue {
+  value: string;
+  original_language_quote: string;
+  source: FieldSource;
+  segment_id: string;
+  /** mm:ss within the segment */
+  audio_timestamp: string;
+}
+
+/** Structured draft as produced by the structuring pass. */
+export type StructuredDraft = {
+  [K in ScalarFieldName]?: FirFieldValue | null;
+} & {
+  [K in ListFieldName]?: FirFieldValue[];
+};
+
+/** SRS section 6 */
+export type FlagType = 'INCONSISTENCY' | 'ASSUMPTION' | 'ALLEGATION_VS_FACT' | 'MISSING';
+export const FLAG_TYPES: FlagType[] = ['INCONSISTENCY', 'ASSUMPTION', 'ALLEGATION_VS_FACT', 'MISSING'];
+
+export interface Flag {
+  type: FlagType;
+  field: FieldName | null;
+  explanation: string;
+  quote: string | null;
+}
+
+/** Guided questions (SRS-C-004). Each maps to the field it primarily fills. */
+export const QUESTIONS = [
+  { id: 'what', field: 'description' },
+  { id: 'when', field: 'incident_date_time' },
+  { id: 'where', field: 'location' },
+  { id: 'who', field: 'accused' },
+  { id: 'harm', field: 'property_or_injury' },
+  { id: 'witnesses', field: 'witnesses' },
+] as const satisfies readonly { id: string; field: FieldName }[];
+export type QuestionId = (typeof QUESTIONS)[number]['id'] | 'free_story';
+
+/** Read-back sections, in order (SRS-C-008). A section is one field. */
+export const SECTION_ORDER: FieldName[] = [
+  'incident_date_time',
+  'location',
+  'description',
+  'accused',
+  'property_or_injury',
+  'witnesses',
+  'reason_for_delay',
+];
+
+export type SessionStatus = 'recording' | 'processing' | 'readback' | 'submitted' | 'approved';
+
+/** Pipeline stages in their fixed order (SRS-P-009). */
+export const PIPELINE_STAGES = [
+  'hash',
+  'transcribe',
+  'translate',
+  'mask',
+  'structure',
+  'flag',
+  'unmask',
+  'tts',
+] as const;
+export type PipelineStage = (typeof PIPELINE_STAGES)[number];
+
+/** How the client should play read-back audio (SRS-T-010: played locally on the tablet). */
+export type TtsClip =
+  | { mode: 'audio'; url: string }
+  | { mode: 'browser'; text: string; lang: string };
+
+export interface ReadbackSection {
+  section: FieldName;
+  /** Text spoken back to the complainant, in their language. */
+  spoken_text: string;
+  tts: TtsClip;
+  verified: boolean;
+}
+
+export interface ReadbackPayload {
+  session_id: string;
+  version_number: number;
+  sections: ReadbackSection[];
+}
+
+/** WebSocket messages pushed to clients (SRS-P-009). */
+export type WsMessage =
+  | { type: 'readback_ready'; session_id: string; version_number: number }
+  | { type: 'processing_error'; session_id: string; message: string }
+  | { type: 'statement_submitted'; session_id: string };
+
+export interface DemoCaseSummary {
+  id: string;
+  title: string;
+  language: LanguageCode;
+  questions: QuestionId[];
+}

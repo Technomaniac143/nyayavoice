@@ -10,3 +10,4 @@ apps/api/seed/audio/*.wav
 *.log
 .vite/
 coverage/
+.test-storage/
