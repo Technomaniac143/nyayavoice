@@ -10,8 +10,11 @@ export const FirFieldValueSchema = z.object({
   audio_timestamp: z.string().regex(/^\d{2,3}:[0-5]\d$/),
 });
 
-const scalar = FirFieldValueSchema.nullable().optional();
-const list = z.array(FirFieldValueSchema).optional();
+// Every key is REQUIRED: null (or []) means 'not given'. If keys were optional, a reply with
+// no fields at all (e.g. prose instead of JSON) would pass as an empty draft and silently
+// mark everything MISSING, instead of being retried and then reported (SRS-L-006).
+const scalar = FirFieldValueSchema.nullable();
+const list = z.array(FirFieldValueSchema);
 
 export const StructureOutputSchema = z.object({
   incident_date_time: scalar,
@@ -42,7 +45,8 @@ export class LlmOutputInvalidError extends Error {
 }
 
 export function parseStructureOutput(raw: unknown, onlySection?: FieldName): StructuredDraft {
-  const r = StructureOutputSchema.safeParse(raw);
+  const schema = onlySection ? StructureOutputSchema.pick({ [onlySection]: true } as any) : StructureOutputSchema;
+  const r = schema.safeParse(raw);
   if (!r.success) throw new LlmOutputInvalidError('structure', r.error.message);
   const d = r.data as StructuredDraft;
   if (onlySection) return { [onlySection]: d[onlySection] } as StructuredDraft;

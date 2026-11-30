@@ -102,6 +102,12 @@ describe('grounding and the no-addition check', () => {
   it('validates LLM output against the schema (SRS-L-006)', () => {
     expect(() => parseStructureOutput({ location: { value: 'x' } })).toThrow(LlmOutputInvalidError);
     expect(() => parseStructureOutput({ location: field({ source: 'made_up' }) })).toThrow(LlmOutputInvalidError);
-    expect(parseStructureOutput({ location: field({}), extra_key: 1 })).not.toHaveProperty('extra_key');
+    const full = { incident_date_time: null, location: field({}), description: null, property_or_injury: null, reason_for_delay: null, accused: [], witnesses: [] };
+    expect(parseStructureOutput({ ...full, extra_key: 1 })).not.toHaveProperty('extra_key');
+    // A reply missing fields is invalid, not an empty draft:
+    expect(() => parseStructureOutput({ location: field({}) })).toThrow(LlmOutputInvalidError);
+    expect(() => parseStructureOutput({})).toThrow(LlmOutputInvalidError);
+    // A correction only needs its own section:
+    expect(parseStructureOutput({ location: field({}) }, 'location')).toHaveProperty('location');
   });
 });
