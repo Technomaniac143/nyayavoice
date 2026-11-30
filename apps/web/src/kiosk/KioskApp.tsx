@@ -12,7 +12,7 @@ import {
   type ReadbackPayload,
   type WsMessage,
 } from '@nyaya/shared';
-import { api, wsUrl } from '../api';
+import { api, ApiError, wsUrl } from '../api';
 import { playClip, speak, stopSpeaking } from '../audio/speak';
 import { AgoraCapture } from '../capture/AgoraCapture';
 import type { CaptureTransport, CapturedSegment } from '../capture/CaptureTransport';
@@ -32,7 +32,8 @@ type Step =
   | { name: 'readback'; index: number }
   | { name: 'correction'; index: number }
   | { name: 'confirmation'; reference: string }
-  | { name: 'error' };
+  | { name: 'error' }
+  | { name: 'busy' };
 
 interface Session {
   id: string;
@@ -115,6 +116,7 @@ export function KioskApp() {
     if (step.name === 'processing') void say(t.processing);
     if (step.name === 'correction') void say(t.correctionPrompt);
     if (step.name === 'error') void say(t.processingError);
+    if (step.name === 'busy') void say(t.busy);
     return () => {
       cancelled = true;
     };
@@ -191,7 +193,14 @@ export function KioskApp() {
 
   async function agree() {
     stopSpeaking();
-    const s = await api('POST', '/api/sessions', { json: { language_code: lang, demo_case_id: caseId } });
+    let s: any;
+    try {
+      s = await api('POST', '/api/sessions', { json: { language_code: lang, demo_case_id: caseId } });
+    } catch (e) {
+      // A usage limit on a public deployment: say so calmly rather than fail silently.
+      setStep(e instanceof ApiError && e.status === 429 ? { name: 'busy' } : { name: 'error' });
+      return;
+    }
     await api('POST', `/api/sessions/${s.session_id}/consent`, { token: s.token, json: { consent: true } });
     const auth = { token: s.token };
     const report = (event: string, detail?: Record<string, unknown>) =>
@@ -520,13 +529,13 @@ export function KioskApp() {
         </BigButton>
       </>
     );
-  } else if (step.name === 'error') {
+  } else if (step.name === 'error' || step.name === 'busy') {
     body = (
       <>
         <Emblem tone="marigold">
           <IconHeart className="h-12 w-12" />
         </Emblem>
-        <Prompt text={t.processingError} />
+        <Prompt text={step.name === 'busy' ? t.busy : t.processingError} />
         <BigButton icon={<IconHome />} onClick={reset} className="mt-auto">
           {t.finish}
         </BigButton>

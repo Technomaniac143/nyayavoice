@@ -14,6 +14,7 @@ import { enqueueStoredSegment, ingestSegment, markCorrectionRequested } from '..
 import { isServerRecording } from '../services/transport/TransportService.js';
 import { computeMasterHash, latestVersion } from '../domain/versions.js';
 import type { AppDeps } from '../app.js';
+import { limits } from '../security/limits.js';
 
 /** Stored audio is never exposed directly: the kiosk gets a short-lived signed link (SRS-A-010). */
 function toClientClip(clipId: string, tts: any): TtsClip {
@@ -22,7 +23,7 @@ function toClientClip(clipId: string, tts: any): TtsClip {
   return { mode: 'browser', text: tts?.text ?? '', lang: tts?.lang ?? 'en-IN' };
 }
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: limits.uploadMb * 1024 * 1024, files: 1 } });
 
 const ALLOWED_QUESTIONS: [string, ...string[]] = ['free_story', 'correction', ...QUESTIONS.map((q) => q.id)];
 
@@ -101,6 +102,14 @@ export function sessionRouter({ db, services, queue, notifier }: AppDeps) {
     if (!session.rowCount || ['submitted', 'approved'].includes(session.rows[0].status)) {
       res.status(409).json({ error: 'session is closed' });
       return;
+    }
+    // Cost guard: each segment is a paid transcription and translation.
+    if (limits.segmentsPerSession) {
+      const n = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM audio_segments WHERE session_id = $1', [sessionId]);
+      if (n.rows[0].n >= limits.segmentsPerSession) {
+        res.status(429).json({ error: 'rate_limited', limit: 'segments_per_session', retry_after_s: null });
+        return;
+      }
     }
     const correctionOf = (meta.correction_of ?? null) as FieldName | null;
     if (kind === 'correction' && !(await latestVersion(db, sessionId))) {

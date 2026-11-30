@@ -31,6 +31,7 @@ services:
       DEMO_MODE: ${DEMO_MODE:-true}
       SEED_ON_START: ${SEED_ON_START:-true}
       API_PORT: "4000"
+      TRUST_PROXY: "1" # nginx sits in front, so rate limits see the real client IP
       WEB_ORIGIN: http://localhost:${WEB_PORT:-8080}
       # Database: setup runs as the superuser. The API then runs as the restricted app role (SRS-A-002).
       ADMIN_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-nyaya-dev-superuser}@db:5432/postgres

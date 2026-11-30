@@ -36,6 +36,7 @@ export interface KioskStrings {
   retry: string;
   networkDrop: string;
   processingError: string;
+  busy: string;
   replay: string;
   back: string;
 }
@@ -72,6 +73,7 @@ const en: KioskStrings = {
   retry: 'Try again',
   networkDrop: 'The connection was lost. Your recording is safe. Please try again.',
   processingError: 'Sorry, something went wrong. Your recording is safe. Please tell the officer.',
+  busy: 'This service is not available right now. Please try again later, or ask the officer for help.',
   replay: 'Listen again',
   back: 'Back',
 };
@@ -108,6 +110,7 @@ const hi: KioskStrings = {
   retry: 'फिर से कोशिश करें',
   networkDrop: 'कनेक्शन टूट गया। आपकी रिकॉर्डिंग सुरक्षित है। कृपया फिर से कोशिश करें।',
   processingError: 'माफ़ कीजिए, कुछ गड़बड़ हुई। आपकी रिकॉर्डिंग सुरक्षित है। कृपया अधिकारी को बताइए।',
+  busy: 'यह सेवा अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद फिर कोशिश करें, या अधिकारी से मदद लें।',
   replay: 'फिर से सुनें',
   back: 'वापस',
 };
@@ -144,6 +147,7 @@ const ta: KioskStrings = {
   retry: 'மீண்டும் முயற்சி',
   networkDrop: 'இணைப்பு துண்டிக்கப்பட்டது. உங்கள் பதிவு பாதுகாப்பாக உள்ளது. மீண்டும் முயற்சிக்கவும்.',
   processingError: 'மன்னிக்கவும், ஏதோ தவறு நடந்தது. உங்கள் பதிவு பாதுகாப்பாக உள்ளது. அதிகாரியிடம் சொல்லுங்கள்.',
+  busy: 'இந்த சேவை இப்போது கிடைக்கவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும், அல்லது அதிகாரியிடம் உதவி கேளுங்கள்.',
   replay: 'மீண்டும் கேள்',
   back: 'பின்செல்',
 };
@@ -180,6 +184,7 @@ const or: KioskStrings = {
   retry: 'ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ',
   networkDrop: 'ସଂଯୋଗ ବିଚ୍ଛିନ୍ନ ହୋଇଗଲା। ଆପଣଙ୍କ ରେକର୍ଡିଂ ସୁରକ୍ଷିତ ଅଛି। ଦୟାକରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
   processingError: 'କ୍ଷମା କରନ୍ତୁ, କିଛି ଭୁଲ ହେଲା। ଆପଣଙ୍କ ରେକର୍ଡିଂ ସୁରକ୍ଷିତ ଅଛି। ଦୟାକରି ଅଧିକାରୀଙ୍କୁ କୁହନ୍ତୁ।',
+  busy: 'ଏହି ସେବା ଏବେ ଉପଲବ୍ଧ ନାହିଁ। ଦୟାକରି କିଛି ସମୟ ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ, କିମ୍ବା ଅଧିକାରୀଙ୍କ ସାହାଯ୍ୟ ନିଅନ୍ତୁ।',
   replay: 'ପୁଣି ଶୁଣନ୍ତୁ',
   back: 'ପଛକୁ',
 };
