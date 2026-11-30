@@ -38,6 +38,6 @@ RUN mkdir -p apps/api/storage apps/api/seed/audio \
  && chown -R node:node apps/api/storage apps/api/seed/audio
 USER node
 EXPOSE 4000
-HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=5 \
+HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=5 \
   CMD wget -qO- http://127.0.0.1:4000/api/health >/dev/null || exit 1
 ENTRYPOINT ["sh", "/app/docker/api-entrypoint.sh"]
