@@ -16,6 +16,13 @@ export interface StorageService {
   putNew(key: string, bytes: Uint8Array): Promise<StoredObject>;
   /** Read back the stored bytes exactly (used for hashing, SRS-P-003, and playback). */
   read(uri: string): Promise<Buffer>;
+  /** Keys under a prefix. Used to find files a third party wrote, such as Agora Cloud Recording. */
+  list(prefix: string): Promise<{ key: string; size: number }[]>;
+  /**
+   * Pin an object someone else wrote and return its URI. On S3 the URI includes the
+   * versionId, so later reads always return exactly these bytes.
+   */
+  locate(key: string): Promise<StoredObject>;
 }
 
 export class ObjectExistsError extends Error {

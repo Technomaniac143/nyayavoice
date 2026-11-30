@@ -28,12 +28,20 @@ export class MockLlmService implements LlmService {
     const fields = req.only_section ? [req.only_section] : FIELD_NAMES;
     for (const f of fields) out[f] = (LIST_FIELDS as readonly string[]).includes(f) ? [] : null;
 
+    const questionOf = new Map(req.segments.map((x) => [x.segment_id, x.question_id]));
     for (const s of req.segments) {
       if (!s.masked_transcript.trim()) continue;
       const field = fieldForSegment(s, req.only_section);
       if (!field || !(field in out)) continue;
-      if (Array.isArray(out[field])) (out[field] as FirFieldValue[]).push(entryFrom(s));
-      else if (out[field] === null) out[field] = entryFrom(s);
+      if (Array.isArray(out[field])) {
+        // A repeated answer to the same question (after a network drop, SRS-C-016) replaces the earlier one.
+        const list = out[field] as FirFieldValue[];
+        const prev = list.findIndex((e) => questionOf.get(e.segment_id) === s.question_id && s.kind !== 'correction');
+        if (prev >= 0) list.splice(prev, 1);
+        list.push(entryFrom(s));
+      } else if (out[field] === null || questionOf.get((out[field] as FirFieldValue).segment_id) === s.question_id) {
+        out[field] = entryFrom(s);
+      }
     }
 
     const demo = getDemoCase(req.demo_case_id);

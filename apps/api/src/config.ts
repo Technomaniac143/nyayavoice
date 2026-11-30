@@ -21,9 +21,53 @@ function pgUrl(user: string, password: string) {
   return `postgres://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${dbHost}:${dbPort}/${dbName}`;
 }
 
+const demoMode = env('DEMO_MODE', 'true') === 'true';
+/** Demo Mode forces every service to its no-key implementation (SRS-D-001). */
+const pick = <T extends string>(name: string, fallback: T, allowed: readonly T[]): T => {
+  if (demoMode) return fallback;
+  const v = env(name, fallback) as T;
+  if (!allowed.includes(v)) throw new Error(`${name} must be one of ${allowed.join(', ')}`);
+  return v;
+};
+
 export const config = {
-  /** SRS-D-001: mocked services, upload transport, local storage. */
-  demoMode: env('DEMO_MODE', 'true') === 'true',
+  demoMode,
+  /** SRS-N-008: each provider is chosen by configuration. */
+  services: {
+    transport: pick('TRANSPORT', 'upload', ['upload', 'agora'] as const),
+    storage: pick('STORAGE', 'local', ['local', 's3'] as const),
+    speech: pick('SPEECH', 'mock', ['mock'] as const), // 'sarvam' arrives in Phase 3
+    llm: pick('LLM', 'mock', ['mock'] as const), // gemini / openai / anthropic arrive in Phase 3
+  },
+  agora: {
+    appId: () => env('AGORA_APP_ID'),
+    appCertificate: () => env('AGORA_APP_CERTIFICATE'),
+    /** RESTful API credentials (Console → RESTful API), used as HTTP Basic auth for Cloud Recording. */
+    customerId: () => env('AGORA_CUSTOMER_ID'),
+    customerSecret: () => env('AGORA_CUSTOMER_SECRET'),
+    /** Signing secret for Agora Notifications webhooks (SRS 10.4). */
+    webhookSecret: () => env('AGORA_WEBHOOK_SECRET'),
+    restBase: env('AGORA_REST_BASE', 'https://api.agora.io'),
+    /** SRS-T-002: 15–30 minutes. */
+    tokenTtlSeconds: Number(env('AGORA_TOKEN_TTL_SECONDS', '1800')),
+    /** SRS-T-008: the recorder exits by itself after this much silence (no stream). */
+    maxIdleSeconds: Number(env('AGORA_MAX_IDLE_SECONDS', '120')),
+    /** Cloud Recording storage. Vendor 1 = Amazon S3, region 14 = AP_SOUTH_1 (Mumbai), per Agora's region table. */
+    storageVendor: Number(env('AGORA_STORAGE_VENDOR', '1')),
+    storageRegion: Number(env('AGORA_STORAGE_REGION', '14')),
+    /** Write-only keys handed to Agora so the recorder can PUT into our bucket. Use a separate, PUT-only IAM user. */
+    storageAccessKey: () => env('AGORA_S3_ACCESS_KEY_ID'),
+    storageSecretKey: () => env('AGORA_S3_SECRET_ACCESS_KEY'),
+  },
+  s3: {
+    bucket: () => env('S3_BUCKET'),
+    region: env('S3_REGION', 'ap-south-1'), // SRS-A-009: India region
+    endpoint: process.env.S3_ENDPOINT || undefined, // only for S3-compatible test servers
+    forcePathStyle: env('S3_FORCE_PATH_STYLE', 'false') === 'true',
+    accessKeyId: process.env.S3_ACCESS_KEY_ID || undefined, // falls back to the default AWS credential chain
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || undefined,
+    sse: env('S3_SSE', 'AES256') as 'AES256' | 'aws:kms',
+  },
   apiPort: Number(env('API_PORT', '4000')),
   webOrigin: env('WEB_ORIGIN', 'http://localhost:5173'),
   stationId: env('STATION_ID', 'DEMO-STN-001'),

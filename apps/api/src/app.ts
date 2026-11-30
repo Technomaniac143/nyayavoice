@@ -4,6 +4,7 @@ import type pg from 'pg';
 import { ZodError } from 'zod';
 import { LANGUAGES } from '@nyaya/shared';
 import { config } from './config.js';
+import { agoraWebhookRouter } from './routes/agoraWebhook.js';
 import { authRouter, officerRouter } from './routes/officer.js';
 import { demoRouter } from './routes/demo.js';
 import { sessionRouter } from './routes/session.js';
@@ -22,6 +23,10 @@ export function createApp(deps: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
   app.use(cors({ origin: config.webOrigin }));
+  // The webhook needs the raw body for its signature check, so it is mounted before the JSON parser.
+  if (deps.services.transport.kind === 'agora') {
+    app.use('/api/agora/webhook', agoraWebhookRouter(deps, config.agora.webhookSecret));
+  }
   app.use(express.json({ limit: '1mb' }));
 
   // Public config. It holds no secrets (SRS-A-005).
@@ -31,6 +36,7 @@ export function createApp(deps: AppDeps) {
       station_id: config.stationId,
       languages: LANGUAGES,
       transport: deps.services.transport.kind,
+      storage: deps.services.storage.kind,
       speech: deps.services.speech.kind,
       llm: deps.services.llm.provider,
     });

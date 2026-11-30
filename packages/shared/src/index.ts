@@ -185,3 +185,24 @@ export const SECTION_LABELS: Partial<Record<LanguageCode, Record<FieldName, stri
 export function sectionLabel(lang: string, field: FieldName): string {
   return (SECTION_LABELS[lang as LanguageCode] ?? SECTION_LABELS.en!)[field];
 }
+
+/**
+ * What the kiosk needs to capture audio (SRS-T-001). In 'agora' mode it holds a token scoped to
+ * this channel and uid only (SRS-T-002), plus the per-session encryption key and salt
+ * (SRS-T-004). It never contains the App Certificate.
+ */
+export type TransportSessionInfo =
+  | { mode: 'upload'; uploadPath: string }
+  | {
+      mode: 'agora';
+      appId: string;
+      channel: string;
+      uid: number;
+      token: string;
+      expiresAt: string;
+      encryption: { mode: 'aes-256-gcm2'; secret: string; saltBase64: string };
+      /** AgoraRTC.setArea value (SRS-T-003). Agora documents the area, but no India-only guarantee. */
+      area: 'INDIA';
+      /** startProxyServer mode to retry with on a firewalled network: 5 = TCP/TLS 443 (SRS-T-005, SRS-N-016). */
+      proxyMode: 5;
+    };

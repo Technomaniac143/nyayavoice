@@ -15,7 +15,7 @@ describe.skipIf(!hasDb)('database-level integrity (as the app role)', () => {
 
   it.each(APPEND_ONLY_TABLES)('UPDATE, DELETE and TRUNCATE on %s are denied', async (table) => {
     const pool = getPool();
-    const col = ({ audio_ledger: 'hashed_at', audit_logs: 'timestamp', access_logs: 'timestamp' } as Record<string, string>)[table] ?? 'created_at';
+    const col = ({ audio_ledger: 'hashed_at', audit_logs: 'timestamp', access_logs: 'timestamp', agora_events: 'received_at' } as Record<string, string>)[table] ?? 'created_at';
     await expect(pool.query(`UPDATE ${table} SET ${col} = ${col} WHERE false`)).rejects.toThrow(
       /permission denied/,
     );

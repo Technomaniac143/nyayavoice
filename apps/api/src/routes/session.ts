@@ -8,7 +8,9 @@ import { FIELD_NAMES, LANGUAGE_CODES, QUESTIONS, SECTION_ORDER, type FieldName, 
 import { requireKioskSession, signToken } from '../auth/middleware.js';
 import { config } from '../config.js';
 import { getDemoCase } from '../demo/cases.js';
-import { ingestSegment } from '../domain/ingest.js';
+import { ingestAgoraRecording } from '../domain/agoraIngest.js';
+import { enqueueStoredSegment, ingestSegment, markCorrectionRequested } from '../domain/ingest.js';
+import { isServerRecording } from '../services/transport/TransportService.js';
 import { computeMasterHash, latestVersion } from '../domain/versions.js';
 import type { AppDeps } from '../app.js';
 
@@ -92,11 +94,17 @@ export function sessionRouter({ db, services, queue, notifier }: AppDeps) {
       res.status(409).json({ error: 'session is closed' });
       return;
     }
+    const correctionOf = (meta.correction_of ?? null) as FieldName | null;
+    if (kind === 'correction' && !(await latestVersion(db, sessionId))) {
+      res.status(409).json({ error: 'nothing to correct yet' });
+      return;
+    }
+    // Store first. Even if what follows fails, the audio is kept (SRS-N-005).
     const { segmentId } = await ingestSegment(db, services.storage, {
       sessionId,
       questionId: meta.question_id,
       kind,
-      correctionOf: (meta.correction_of ?? null) as any,
+      correctionOf,
       bytes: req.file.buffer,
       mimeType: req.file.mimetype || 'application/octet-stream',
       startMs: meta.start_ms,
@@ -104,33 +112,122 @@ export function sessionRouter({ db, services, queue, notifier }: AppDeps) {
       source: 'upload',
       clientHintText: meta.client_text || null,
     });
-    queue.enqueue({ kind: 'segment', sessionId, segmentId });
-    if (kind === 'correction') {
-      const base = await latestVersion(db, sessionId);
-      if (!base) {
-        res.status(409).json({ error: 'nothing to correct yet' });
-        return;
-      }
-      await db.query(
-        `INSERT INTO section_verifications (session_id, version_id, section, verdict) VALUES ($1,$2,$3,'change_requested')`,
-        [sessionId, base.id, meta.correction_of],
-      );
-      await db.query(`UPDATE fir_sessions SET status = 'processing' WHERE id = $1`, [sessionId]);
-      queue.enqueue({
-        kind: 'correction',
-        sessionId,
-        segmentId,
-        section: meta.correction_of as any,
-        baseVersionId: base.id,
-      });
-    }
+    const baseVersionId = kind === 'correction' ? await markCorrectionRequested(db, sessionId, correctionOf!) : null;
+    enqueueStoredSegment(queue, { sessionId, segmentId, kind, correctionOf, baseVersionId });
     res.status(202).json({ segment_id: segmentId });
+  });
+
+  // ---------------- Agora transport (SRS section 4). These routes exist only when TRANSPORT=agora.
+
+  // SRS-T-002: renew the kiosk's channel token before it expires (token-privilege-will-expire).
+  r.post('/:id/agora/token', requireKioskSession, async (req, res) => {
+    const t = services.transport;
+    if (!isServerRecording(t)) {
+      res.status(404).json({ error: 'not using Agora transport' });
+      return;
+    }
+    res.json(await t.renewToken(String(req.params.id)));
+  });
+
+  // Mic tapped: start a Cloud Recording for this one answer (SRS-T-006, one segment per answer).
+  r.post('/:id/recordings', requireKioskSession, async (req, res) => {
+    const t = services.transport;
+    if (!isServerRecording(t)) {
+      res.status(404).json({ error: 'not using Agora transport' });
+      return;
+    }
+    const sessionId = String(req.params.id);
+    const meta = z
+      .object({
+        question_id: z.enum(ALLOWED_QUESTIONS),
+        correction_of: z.enum(FIELD_NAMES as [string, ...string[]]).optional(),
+      })
+      .parse(req.body);
+    const kind = meta.question_id === 'correction' ? 'correction' : meta.question_id === 'free_story' ? 'free_story' : 'answer';
+    if (kind === 'correction' && !meta.correction_of) {
+      res.status(400).json({ error: 'correction_of required for a correction' });
+      return;
+    }
+    const session = await db.query<{ status: string }>('SELECT status FROM fir_sessions WHERE id = $1', [sessionId]);
+    if (!session.rowCount || ['submitted', 'approved'].includes(session.rows[0].status)) {
+      res.status(409).json({ error: 'session is closed' });
+      return;
+    }
+    const out = await t.startRecording(sessionId, {
+      questionId: meta.question_id,
+      kind,
+      correctionOf: (meta.correction_of ?? null) as FieldName | null,
+    });
+    res.status(201).json({ recording_id: out.recordingId, recorder_uid: out.recorderUid });
+  });
+
+  // Done tapped: stop that recording (SRS-T-008). If Agora reports the files uploaded, ingest
+  // now. Otherwise the webhook or the sweeper ingests them later. Either way the response
+  // doesn't wait for processing (SRS-T-007). A repeat call is safe, so the kiosk can retry.
+  r.post('/:id/recordings/:rid/complete', requireKioskSession, async (req, res) => {
+    const t = services.transport;
+    if (!isServerRecording(t)) {
+      res.status(404).json({ error: 'not using Agora transport' });
+      return;
+    }
+    const sessionId = String(req.params.id);
+    const rid = String(req.params.rid);
+    const times = z
+      .object({ start_ms: z.coerce.number().int().nonnegative().optional(), end_ms: z.coerce.number().int().nonnegative().optional() })
+      .parse(req.body ?? {});
+    const rec = await db.query<{ kind: string; correction_of: FieldName | null; base_version_id: string | null }>(
+      'SELECT kind, correction_of, base_version_id FROM agora_recordings WHERE id = $1 AND session_id = $2',
+      [rid, sessionId],
+    );
+    if (!rec.rowCount) {
+      res.status(404).json({ error: 'unknown recording' });
+      return;
+    }
+    let stop: { uploadingStatus: string | null };
+    try {
+      stop = await t.stopRecording(sessionId, rid, { startMs: times.start_ms, endMs: times.end_ms });
+    } catch (e) {
+      // SRS-C-016: tell the kiosk, so the complainant can repeat the answer.
+      res.status(502).json({ error: 'recording could not be completed', detail: (e as Error).message });
+      return;
+    }
+    const r0 = rec.rows[0];
+    if (r0.kind === 'correction' && !r0.base_version_id) {
+      const base = await markCorrectionRequested(db, sessionId, r0.correction_of!);
+      await db.query('UPDATE agora_recordings SET base_version_id = $2 WHERE id = $1', [rid, base]);
+    }
+    const outcome = await ingestAgoraRecording({ db, storage: services.storage, queue }, rid);
+    res.status(202).json({ uploading_status: stop.uploadingStatus, ingest: outcome });
+  });
+
+  // The kiosk reports transport events: joined, proxy used, fallback to upload, left
+  // (SRS-T-011, SRS-N-014). These are kept for audit and cost measurement.
+  r.post('/:id/transport-events', requireKioskSession, async (req, res) => {
+    const ev = z
+      .object({
+        event: z.enum(['joined', 'join_failed', 'proxy_enabled', 'fallback_to_upload', 'left', 'connection_lost', 'token_renewed']),
+        detail: z.record(z.string(), z.unknown()).optional(),
+      })
+      .parse(req.body);
+    await db.query('INSERT INTO transport_events (session_id, event, detail) VALUES ($1,$2,$3)', [
+      req.params.id,
+      ev.event,
+      ev.detail ? JSON.stringify(ev.detail) : null,
+    ]);
+    if (ev.event === 'fallback_to_upload') {
+      await db.query(`UPDATE fir_sessions SET transport = 'upload' WHERE id = $1`, [req.params.id]);
+    }
+    res.json({ ok: true });
   });
 
   // All answers given: structure the statement. The client waits for a WebSocket push.
   r.post('/:id/finish', requireKioskSession, async (req, res) => {
     const sessionId = String(req.params.id);
-    const segs = await db.query('SELECT 1 FROM audio_segments WHERE session_id = $1 LIMIT 1', [sessionId]);
+    const segs = await db.query(
+      `SELECT 1 FROM audio_segments WHERE session_id = $1
+       UNION ALL SELECT 1 FROM agora_recordings WHERE session_id = $1 AND status <> 'failed' LIMIT 1`,
+      [sessionId],
+    );
     if (!segs.rowCount) {
       res.status(400).json({ error: 'no answers recorded' });
       return;

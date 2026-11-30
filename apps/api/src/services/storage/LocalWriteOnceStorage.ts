@@ -41,6 +41,30 @@ export class LocalWriteOnceStorage implements StorageService {
     return { uri: SCHEME + key, byteSize: bytes.byteLength };
   }
 
+  async list(prefix: string): Promise<{ key: string; size: number }[]> {
+    const dir = this.resolve(prefix.replace(/\/+$/, '') || '.');
+    const out: { key: string; size: number }[] = [];
+    let entries: import('node:fs').Dirent[];
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true, recursive: true });
+    } catch (e: any) {
+      if (e?.code === 'ENOENT') return [];
+      throw e;
+    }
+    for (const e of entries) {
+      if (!e.isFile()) continue;
+      const full = path.join(e.parentPath, e.name);
+      const key = path.relative(path.resolve(this.root), full).split(path.sep).join('/');
+      out.push({ key, size: (await fs.stat(full)).size });
+    }
+    return out.sort((a, b) => a.key.localeCompare(b.key));
+  }
+
+  async locate(key: string): Promise<StoredObject> {
+    const st = await fs.stat(this.resolve(key));
+    return { uri: SCHEME + key, byteSize: st.size };
+  }
+
   async read(uri: string): Promise<Buffer> {
     if (!uri.startsWith(SCHEME)) throw new Error(`Not a local storage URI: ${uri}`);
     return fs.readFile(this.resolve(uri.slice(SCHEME.length)));

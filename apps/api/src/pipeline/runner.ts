@@ -30,6 +30,8 @@ export interface PipelineContext {
   db: pg.Pool;
   services: Services;
   notify: (sessionId: string, msg: WsMessage) => void;
+  /** Waits until server-recorded audio (Agora) for the session has been ingested. */
+  awaitAudio?: (sessionId: string) => Promise<void>;
 }
 
 type StageOutcome = { skipped?: boolean; detail?: string } | void;
@@ -180,6 +182,7 @@ export async function processSegment(ctx: PipelineContext, sessionId: string, se
 // ---------------------------------------------------------------- statement stages
 
 async function loadLlmSegments(ctx: PipelineContext, sessionId: string): Promise<LlmSegmentInput[]> {
+  if (ctx.awaitAudio) await ctx.awaitAudio(sessionId);
   // Process any segment that has not finished its segment stages, so no answer is silently dropped.
   const pending = await ctx.db.query<{ id: string }>(
     `SELECT s.id FROM audio_segments s LEFT JOIN masked_segments m ON m.segment_id = s.id

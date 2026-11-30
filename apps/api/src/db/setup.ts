@@ -34,6 +34,8 @@ export const APPEND_ONLY_TABLES = [
   'access_logs',
   'pipeline_jobs',
   'llm_requests',
+  'agora_events',
+  'transport_events',
 ] as const;
 
 export interface SetupOptions {
@@ -117,6 +119,8 @@ export async function setupDatabase(o: SetupOptions) {
     }
     // Sessions carry mutable status/consent; the trigger in 001 guards identity and the sealed hash.
     await owner.query(`GRANT SELECT, INSERT, UPDATE ON fir_sessions TO ${app}`);
+    // Recording state moves through statuses. It is operational, not evidence (the MP3 plus the ledger is).
+    await owner.query(`GRANT SELECT, INSERT, UPDATE ON agora_recordings TO ${app}`);
     await owner.query(`GRANT SELECT ON users TO ${app}`);
     await owner.query(`GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO ${app}`);
     log(`Granted insert-only access to ${o.appUser} on ${APPEND_ONLY_TABLES.length} audit tables`);
